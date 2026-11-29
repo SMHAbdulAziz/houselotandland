@@ -5,7 +5,7 @@
 // Never collect SSNs, dates of birth, ID numbers or bank account numbers here: documents are gathered
 // later through a channel Harvey chooses. The form tells applicants this too.
 
-import { analyzeFlip, EXCLUDED_STATES, LOAN_TYPES, EXIT_STRATEGIES } from "../js/loan-analyzer.js";
+import { analyzeFlip, EXCLUDED_STATES, LOAN_TYPES, EXIT_STRATEGIES, PROGRAMS } from "../js/loan-analyzer.js";
 
 const REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
@@ -18,7 +18,7 @@ const TEXT = {
   borrower_name: 120, borrower_phone: 40, borrower_email: 160, borrower_address: 300, borrower_state: 2,
   entity_name: 160, entity_type: 40, flips_done: 10, rentals_owned: 10, experience: 1000, credit_range: 30,
   guarantor_name: 120, guarantor_phone: 40, guarantor_email: 160, guarantor_address: 300, guarantor_relationship: 80,
-  heard_from: 120, notes: 3000,
+  heard_from: 120, notes: 3000, program: 20,
 };
 const MONEY = ["arv", "purchase_price", "rehab", "earnest_money", "seller_concessions", "loan_requested", "cash_available", "monthly_rent", "payoff"];
 
@@ -42,6 +42,8 @@ export async function handleLoanApi(request, env) {
   d.borrower_state = d.borrower_state.toUpperCase();
   if (!(d.loan_type in LOAN_TYPES)) d.loan_type = "fix_flip";
   if (!(d.exit_strategy in EXIT_STRATEGIES)) d.exit_strategy = "";
+  if (!(d.program in PROGRAMS)) d.program = "";
+  if (d.program) d.program_name = PROGRAMS[d.program];
 
   const errs = [];
   if (!d.borrower_name) errs.push("your name");

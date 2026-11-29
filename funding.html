@@ -167,6 +167,37 @@
       .stat { padding: 20px 10px; }
       .stat .v { font-size: 1.3rem; }
     }
+    /* Program "is this you?" lines and links (Nov 29, 2026) */
+    .prog .you { font: 600 .9rem Inter, sans-serif; color: var(--ink); background: #eff6ff; border-radius: 8px; padding: .5rem .7rem; margin: 0 0 14px; }
+    .prog .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .prog .links a { font: 600 .85rem Inter, sans-serif; text-decoration: none; border-radius: 8px; padding: .5rem .75rem; }
+    .prog .links .ap { background: var(--blue); color: #fff; }
+    .prog .links .ap:hover { background: var(--blue-d); }
+    .prog .links .co { border: 1px solid var(--line); color: var(--ink); }
+    .prog .links .co:hover { border-color: var(--blue); }
+    .prog .rate small { display: block; font-size: .72rem; color: var(--muted); text-align: right; }
+    .finder2 { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    .finder2 a { font: 600 .88rem Inter, sans-serif; text-decoration: none; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: .5rem .9rem; }
+    .finder2 a:hover { border-color: var(--blue); color: var(--blue); }
+    /* Total loan cost */
+    .cost { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; margin-top: 30px; }
+    .cost .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+    .cost .box.ours { border: 2px solid var(--blue); }
+    .cost h3 { font: 700 1.05rem Inter, sans-serif; color: var(--ink); margin: 0 0 .9rem; }
+    .cost .g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .cost label { display: grid; gap: 4px; font: 500 .82rem Inter, sans-serif; color: var(--body); }
+    .cost input, .cost select { width: 100%; padding: .6rem .6rem; border: 1px solid #cbd5e1; border-radius: 8px; font: 500 .95rem Inter, sans-serif; color: var(--ink); background: #fff; }
+    .cost input:focus, .cost select:focus { outline: 2px solid #93c5fd; border-color: var(--blue); }
+    .cost .lines { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 6px; }
+    .cost .lines div { display: flex; justify-content: space-between; gap: 10px; font-size: .93rem; color: var(--body); }
+    .cost .lines b { font-variant-numeric: tabular-nums; color: var(--ink); }
+    .cost .lines .tot { border-top: 1px dashed var(--line); padding-top: 8px; font-weight: 700; }
+    .cost .lines .tot b { font-size: 1.3rem; }
+    .save { margin-top: 20px; border-radius: 12px; padding: 16px 20px; background: var(--ok-bg); color: var(--ok); font: 600 1.05rem Inter, sans-serif; display: flex; gap: 10px; align-items: center; }
+    .save.neg { background: #fef3c7; color: #92400e; }
+    .ratenote { font-size: .8rem; color: var(--muted); margin-top: 10px; }
+    @media (max-width: 860px) { .cost { grid-template-columns: 1fr; } }
+    #programs, #cost, #how, #fit, #faq, .prog { scroll-margin-top: 96px; }
   </style>
 </head>
 <body class="fx">
@@ -180,6 +211,7 @@
             <li class="nav-item"><a href="index.html#services" class="nav-link">Services</a></li>
             <li class="nav-item"><a href="funding.html" class="nav-link active">Investor Funding</a></li>
             <li class="nav-item"><a href="#programs" class="nav-link">Loan Programs</a></li>
+            <li class="nav-item"><a href="#cost" class="nav-link">Total Cost</a></li>
             <li class="nav-item"><a href="#faq" class="nav-link">FAQ</a></li>
             <li class="nav-item"><a href="apply.html" class="nav-link">Apply</a></li>
           </ul>
@@ -203,7 +235,7 @@
             <a href="tel:214-702-1519" class="btn-ghost"><i class="fas fa-phone"></i> 214-702-1519</a>
           </div>
           <div class="ticks">
-            <span><i class="fas fa-check"></i>Business-purpose investment loans</span>
+            <span><i class="fas fa-check"></i>Business-purpose loans, investment property only</span>
             <span><i class="fas fa-check"></i>Review within 1 business day</span>
             <span><i class="fas fa-check"></i>DFW based, 42 states served</span>
           </div>
@@ -246,82 +278,156 @@
       <div class="fx-wrap">
         <div class="fx-eyebrow">Loan programs</div>
         <h2>The right loan for the way you invest</h2>
-        <p class="lead">These are typical guidelines from our lending partners. We'll tell you which program fits your deal and what the lender is likely to offer before you commit to anything.</p>
+        <p class="lead">Pick the line that sounds like you. Each program has its own short application, and you can see the total cost of the loan before you apply.</p>
+        <nav class="finder2" aria-label="Find your program">
+          <a href="#p-flip">Flipping in 6–12 months?</a>
+          <a href="#p-jumbo">Bigger flip, up to $2M?</a>
+          <a href="#p-rental">Buying or refinancing a rental to keep?</a>
+          <a href="#p-construction">Building from the ground up?</a>
+          <a href="#p-stc">Repositioning apartments or mixed use?</a>
+          <a href="#p-ltc">Keeping stabilized commercial property?</a>
+        </nav>
         <div class="progs">
-          <article class="prog feature">
+          <article id="p-flip" class="prog feature">
             <div class="ic"><i class="fas fa-hammer"></i></div>
             <h3>Fix &amp; Flip / Bridge</h3>
             <p class="for">Buy, renovate and resell, or bridge to a refinance.</p>
+            <p class="you">Flipping a house in 6–12 months? This is your loan.</p>
             <ul>
               <li><i class="fas fa-circle"></i>Up to 90% of purchase and 100% of rehab</li>
               <li><i class="fas fa-circle"></i>Up to 75% of after-repair value; max 90% loan-to-cost</li>
               <li><i class="fas fa-circle"></i>12–24 month terms</li>
               <li><i class="fas fa-circle"></i>No minimum credit score</li>
             </ul>
-            <div class="rate"><span>Rates from</span><b>9.49%</b></div>
+            <div class="rate"><span>Interest rate from<small>not APR</small></span><b>9.49%</b></div>
+                      <div class="links"><a class="ap" href="apply.html?program=flip&amp;type=fix_flip">Apply for Fix &amp; Flip / Bridge</a><a class="co" href="?program=flip#cost">See total cost</a></div>
           </article>
-          <article class="prog">
+          <article id="p-jumbo" class="prog">
             <div class="ic"><i class="fas fa-building"></i></div>
             <h3>Bridge Jumbo</h3>
             <p class="for">Larger flips and higher-value properties.</p>
+            <p class="you">Flipping a higher-value house that needs a loan up to $2M?</p>
             <ul>
               <li><i class="fas fa-circle"></i>Up to 90% of purchase and 100% of rehab</li>
               <li><i class="fas fa-circle"></i>Up to 75% of ARV; loans up to $2M</li>
               <li><i class="fas fa-circle"></i>12–24 month terms</li>
               <li><i class="fas fa-circle"></i>Credit score 650+</li>
             </ul>
-            <div class="rate"><span>Rates from</span><b>10.25%</b></div>
+            <div class="rate"><span>Interest rate from<small>not APR</small></span><b>10.25%</b></div>
+                      <div class="links"><a class="ap" href="apply.html?program=jumbo&amp;type=fix_flip">Apply for Bridge Jumbo</a><a class="co" href="?program=jumbo#cost">See total cost</a></div>
           </article>
-          <article class="prog">
+          <article id="p-rental" class="prog">
             <div class="ic"><i class="fas fa-key"></i></div>
             <h3>Long-Term Rental (DSCR)</h3>
             <p class="for">Buy and hold, or refinance a stabilized rental.</p>
+            <p class="you">Buying or refinancing a rental you plan to keep?</p>
             <ul>
               <li><i class="fas fa-circle"></i>Up to 80% loan-to-value</li>
               <li><i class="fas fa-circle"></i>Loans $125K–$2M; property value $160K+</li>
               <li><i class="fas fa-circle"></i>No experience required</li>
               <li><i class="fas fa-circle"></i>Points from 2.00%; credit score 660+</li>
             </ul>
-            <div class="rate"><span>Rates from</span><b>6.625%</b></div>
+            <div class="rate"><span>Interest rate from<small>not APR</small></span><b>6.625%</b></div>
+                      <div class="links"><a class="ap" href="apply.html?program=rental&amp;type=rental">Apply for Long-Term Rental</a><a class="co" href="?program=rental#cost">See total cost</a></div>
           </article>
-          <article class="prog">
+          <article id="p-construction" class="prog">
             <div class="ic"><i class="fas fa-trowel-bricks"></i></div>
             <h3>New Construction</h3>
             <p class="for">Ground-up builds: SFR, 2–4 units, 5+ units, mixed use.</p>
+            <p class="you">Building a house or small multifamily from the ground up?</p>
             <ul>
               <li><i class="fas fa-circle"></i>Up to 85% of completed value (ARV)</li>
               <li><i class="fas fa-circle"></i>Loans up to $2M; completed value $150K+</li>
               <li><i class="fas fa-circle"></i>12–24 month terms</li>
               <li><i class="fas fa-circle"></i>Credit score 650+</li>
             </ul>
-            <div class="rate"><span>Rates from</span><b>10.25%</b></div>
+            <div class="rate"><span>Interest rate from<small>not APR</small></span><b>10.25%</b></div>
+                      <div class="links"><a class="ap" href="apply.html?program=construction&amp;type=construction">Apply for New Construction</a><a class="co" href="?program=construction#cost">See total cost</a></div>
           </article>
-          <article class="prog">
+          <article id="p-stc" class="prog">
             <div class="ic"><i class="fas fa-city"></i></div>
             <h3>Short-Term Commercial</h3>
             <p class="for">Apartments, multifamily and residential-style mixed use.</p>
+            <p class="you">Buying or repositioning apartments or mixed use in 12–24 months?</p>
             <ul>
               <li><i class="fas fa-circle"></i>Loans $250K–$3M</li>
               <li><i class="fas fa-circle"></i>Up to 70% loan-to-value; rehab allowed</li>
               <li><i class="fas fa-circle"></i>12–24 month terms</li>
               <li><i class="fas fa-circle"></i>Credit score 680+</li>
             </ul>
-            <div class="rate"><span>Rates</span><b>Quoted per deal</b></div>
+            <div class="rate"><span>Interest rate</span><b>Quoted per deal</b></div>
+                      <div class="links"><a class="ap" href="apply.html?program=stc&amp;type=commercial">Apply for Short-Term Commercial</a><a class="co" href="?program=stc#cost">See total cost</a></div>
           </article>
-          <article class="prog">
+          <article id="p-ltc" class="prog">
             <div class="ic"><i class="fas fa-warehouse"></i></div>
             <h3>Long-Term Commercial</h3>
             <p class="for">Stabilized income property you plan to keep.</p>
+            <p class="you">Keeping stabilized storage, apartments, office, retail or industrial?</p>
             <ul>
               <li><i class="fas fa-circle"></i>Loans $75K–$5M; up to 75% loan-to-value</li>
               <li><i class="fas fa-circle"></i>Self storage, multifamily, office, retail, warehouse, automotive</li>
               <li><i class="fas fa-circle"></i>30-year fully amortized</li>
               <li><i class="fas fa-circle"></i>Credit score 650+</li>
             </ul>
-            <div class="rate"><span>Rates from</span><b>10.99%</b></div>
+            <div class="rate"><span>Interest rate from<small>not APR</small></span><b>10.99%</b></div>
+                      <div class="links"><a class="ap" href="apply.html?program=ltc&amp;type=commercial">Apply for Long-Term Commercial</a><a class="co" href="?program=ltc#cost">See total cost</a></div>
           </article>
         </div>
-        <p class="note-sm">Guidelines, rates and terms change often and vary by lender, property, location and borrower. The lender sets final terms after underwriting and appraisal.</p>
+        <p class="note-sm"><strong>Rates shown are interest rates, not APRs</strong>, taken from our lending partner's published program guidelines as of <span class="asof">November 29, 2026</span>. All loans are subject to underwriting and appraisal. Guidelines, rates, points and terms change often and vary by lender, property, location and borrower; the lender sets final terms in its term sheet. Business-purpose loans on non-owner-occupied investment property only.</p>
+      </div>
+    </section>
+
+    <!-- Total cost of the loan -->
+    <section class="fx-sec alt" id="cost">
+      <div class="fx-wrap">
+        <div class="fx-eyebrow">Total cost of the loan</div>
+        <h2>The rate is only part of what you pay</h2>
+        <p class="lead">Interest, points, fees and how long you keep the loan all add up. See the whole cost before you sign, and compare it side by side with any other quote you have.</p>
+        <div class="cost">
+          <div class="box ours">
+            <h3>Through House Lot &amp; Land</h3>
+            <div class="g">
+              <label>Program<select id="kProg">
+                <option value="flip">Fix &amp; Flip / Bridge</option><option value="jumbo">Bridge Jumbo</option><option value="rental">Long-Term Rental</option>
+                <option value="construction">New Construction</option><option value="stc">Short-Term Commercial</option><option value="ltc">Long-Term Commercial</option></select></label>
+              <label>Loan amount ($)<input id="kAmt" inputmode="decimal" value="200,000" data-num></label>
+              <label>Interest rate (%)<input id="kRate" inputmode="decimal" value="9.49"></label>
+              <label>Lender points (%)<input id="kPts" inputmode="decimal" value="1.5"></label>
+              <label>Our broker fee (%)<input id="kBroker" inputmode="decimal" value="1"></label>
+              <label>Other lender fees ($)<input id="kFees" inputmode="decimal" value="0" data-num></label>
+              <label>Months you keep the loan<input id="kMonths" inputmode="numeric" value="9"></label>
+              <label>Payments<select id="kPay"><option value="io">Interest only</option><option value="amort">Fully amortized (30 yr)</option></select></label>
+            </div>
+            <div class="lines" aria-live="polite">
+              <div><span>Monthly payment</span><b id="oMonthly"></b></div>
+              <div><span>Interest over the hold</span><b id="oInt"></b></div>
+              <div><span>Lender points</span><b id="oPts"></b></div>
+              <div><span>Our broker fee</span><b id="oBroker"></b></div>
+              <div><span>Other lender fees</span><b id="oFees"></b></div>
+              <div class="tot"><span>Total cost of the loan</span><b id="oTot"></b></div>
+            </div>
+          </div>
+          <div class="box">
+            <h3>Another quote you have</h3>
+            <div class="g">
+              <label>Interest rate (%)<input id="xRate" inputmode="decimal" value="12" placeholder="e.g. 12"></label>
+              <label>Lender points (%)<input id="xPts" inputmode="decimal" value="3"></label>
+              <label>Broker fee (%)<input id="xBroker" inputmode="decimal" value="0"></label>
+              <label>Other lender fees ($)<input id="xFees" inputmode="decimal" value="0" data-num></label>
+            </div>
+            <p class="ratenote">Same loan amount, months and payment type as the left side. For short-term loans this side starts with a sample hard-money quote (12% and 3 points) as an example only; enter the quote you were given.</p>
+            <div class="lines" aria-live="polite">
+              <div><span>Monthly payment</span><b id="pMonthly"></b></div>
+              <div><span>Interest over the hold</span><b id="pInt"></b></div>
+              <div><span>Points and broker fee</span><b id="pPts"></b></div>
+              <div><span>Other lender fees</span><b id="pFees"></b></div>
+              <div class="tot"><span>Total cost of the loan</span><b id="pTot"></b></div>
+            </div>
+          </div>
+        </div>
+        <div class="save" id="kSave" aria-live="polite"></div>
+        <p class="ratenote">How it's figured: interest = loan × rate ÷ 12 × months (interest only), or the actual payments on a 30-year schedule for amortized loans; points and broker fee are a percentage of the loan, paid at closing. The program presets use our lending partner's published starting interest rates (as of <span class="asof">November 29, 2026</span>); 1.5 points is an example for short-term loans and 2 points is the published starting point for rentals (also used as an example for long-term commercial). Your actual rate, points and lender fees come from the lender's term sheet after underwriting. Appraisal, title, insurance and closing costs are not included. This is an illustration, not a loan offer, and rates shown are interest rates, not APRs.</p>
+        <div class="ctas" style="margin-top:18px"><a id="kApply" href="apply.html?program=flip&amp;type=fix_flip" class="btn-gold"><i class="fas fa-file-signature"></i> Apply for this program</a></div>
       </div>
     </section>
 
@@ -349,7 +455,7 @@
           <div class="panel">
             <h3><i class="fas fa-clipboard-check"></i> What lenders look for</h3>
             <ul class="checks">
-              <li><i class="fas fa-check-circle"></i><span><strong>Investment property.</strong> Business-purpose loans only. No borrower or family member can live in the property.</span></li>
+              <li><i class="fas fa-check-circle"></i><span><strong>Investment property.</strong> Business-purpose loans only. If you, a guarantor or a family member expects to live in the property for more than 14 days in the next year, it doesn't qualify.</span></li>
               <li><i class="fas fa-check-circle"></i><span><strong>A real profit margin.</strong> Most flip lenders want at least $20,000 in projected profit after all costs.</span></li>
               <li><i class="fas fa-check-circle"></i><span><strong>Support for your ARV.</strong> Recent sold comps near the property, and a rehab budget that matches your scope.</span></li>
               <li><i class="fas fa-check-circle"></i><span><strong>Cash to close.</strong> Your down payment, closing costs and a reserve. The calculator above shows the first part.</span></li>
@@ -402,11 +508,12 @@
         <h2 style="text-align:center">Investor funding FAQ</h2>
         <div class="faq">
           <details><summary>Are you the lender?</summary><p>No. House Lot &amp; Land Sales Co. LLC is a private money broker. We review and package your deal and connect you with private lenders. The lender underwrites, approves and funds the loan and sets its final terms.</p></details>
-          <details><summary>What does it cost?</summary><p>Our broker fee is a percentage of the loan amount, paid at closing, and is agreed in writing before we submit your file. It's 1% on your first 3 funded loans. Lenders charge their own interest, points and fees, which we'll walk you through with their term sheet.</p></details>
+          <details><summary>What does it cost?</summary><p>Our broker fee is a percentage of the loan amount, paid at closing, and is agreed in writing before we submit your file. It's 1% on your first 3 funded loans. Lenders charge their own interest, points and fees, which we'll walk you through with their term sheet. The <a href="#cost">total cost calculator</a> shows how they add up.</p></details>
           <details><summary>Does applying affect my credit?</summary><p>Applying with us does not pull your credit. If you go forward with a lender, they will run a credit report as part of underwriting.</p></details>
           <details><summary>How fast can I close?</summary><p>We review every application within one business day. After that, timing depends mostly on how quickly your documents come in and the lender's appraisal and title work. A complete file is the fastest path.</p></details>
           <details><summary>Do I need experience?</summary><p>Not always. Long-term rental loans require no prior experience, and some fix-and-flip programs have no minimum credit score. Experience can improve your leverage and rate, so tell us about any deals you've done.</p></details>
-          <details><summary>Can I use these loans for a home I'll live in?</summary><p>No. These are business-purpose loans for investment property only. Neither you, a guarantor, nor any family member can live in the property.</p></details>
+          <details><summary>Can I use these loans for a home I'll live in?</summary><p>No. These are business-purpose loans for non-owner-occupied investment property only. If you, a guarantor or a family member expects to live in the property for more than 14 days in the next year, we can't arrange the loan.</p></details>
+          <details><summary>Are the rates on this page APRs?</summary><p>No. They are starting interest rates from our lending partner's published program guidelines, dated on the page. Your actual rate, points and fees depend on underwriting and appear on the lender's term sheet. Use the total cost calculator to see how rate, points, fees and time add up.</p></details>
           <details><summary>How is the estimate on this page calculated?</summary><p>The loan is the lower of 65% of after-repair value or 80% of the purchase price, a conservative starting point. Profit is ARV minus the purchase price, rehab, selling costs (8% for an agent sale), 5% finance costs and our broker fee. Some programs lend more; the lender decides after underwriting.</p></details>
           <details><summary>Which states do you serve?</summary><p>We broker loans nationwide except for property in Utah, Idaho, Minnesota, Arizona, Massachusetts, New York, South Dakota and North Dakota.</p></details>
         </div>
@@ -426,7 +533,7 @@
     </section>
 
     <div class="fx-wrap disc">
-      <strong>Important disclosure.</strong> House Lot &amp; Land Sales Co. LLC acts as a private money broker and is not a direct lender. We arrange business-purpose loans on non-owner-occupied investment property only and facilitate connections between borrowers and private lenders. All loan offers are subject to lender underwriting, appraisal, approval and terms. Program guidelines, rates and terms shown are typical of our lending partners, change without notice and vary based on property type, location, borrower qualifications and project scope. Estimates on this page are for illustration only and are not a loan offer or commitment to lend. Our brokering services are not available for property in Utah, Idaho, Minnesota, Arizona, Massachusetts, New York, South Dakota or North Dakota. Nothing on this page is financial or legal advice; consult qualified professionals about your situation.
+      <strong>Important disclosure.</strong> House Lot &amp; Land Sales Co. LLC acts as a private money broker and is not a direct lender. We arrange business-purpose loans on non-owner-occupied investment property only and facilitate connections between borrowers and private lenders. All loan offers are subject to lender underwriting, appraisal, approval and terms. Program guidelines, interest rates and terms shown are taken from our lending partner's published guidelines as of November 29, 2026, are interest rates and not annual percentage rates (APRs), change without notice and vary based on property type, location, borrower qualifications and project scope. A property that the borrower, a guarantor or a family member expects to occupy for more than 14 days in the coming year is not eligible. Estimates on this page are for illustration only and are not a loan offer or commitment to lend. Our brokering services are not available for property in Utah, Idaho, Minnesota, Arizona, Massachusetts, New York, South Dakota or North Dakota. Nothing on this page is financial or legal advice; consult qualified professionals about your situation.
     </div>
   </main>
 
@@ -485,6 +592,63 @@
       v.innerHTML = a.eligible ? '<i class="fas fa-check-circle"></i> Meets the $20,000 profit guideline' : '<i class="fas fa-exclamation-circle"></i> Below the $20,000 profit guideline most lenders use';
     }
     calc();
+
+    // ---- Total cost of the loan ----
+    // Presets: starting interest rates from the lending partner's product sheet (Ver 1.05, checked Nov 29, 2026).
+    const PROGRAMS = {
+      flip: { rate: 9.49, pts: 1.5, months: 9, pay: "io", cmp: [12, 3], type: "fix_flip", name: "Fix & Flip / Bridge" },
+      jumbo: { rate: 10.25, pts: 1.5, months: 12, pay: "io", cmp: [12, 3], type: "fix_flip", name: "Bridge Jumbo" },
+      rental: { rate: 6.625, pts: 2, months: 12, pay: "amort", type: "rental", name: "Long-Term Rental" },
+      construction: { rate: 10.25, pts: 1.5, months: 12, pay: "io", cmp: [12, 3], type: "construction", name: "New Construction" },
+      stc: { rate: null, pts: 1.5, months: 18, pay: "io", type: "commercial", name: "Short-Term Commercial" },
+      ltc: { rate: 10.99, pts: 2, months: 12, pay: "amort", type: "commercial", name: "Long-Term Commercial" },
+    };
+    const num = (id) => { const n = parseFloat(String($(id).value).replace(/[^\d.]/g, "")); return isFinite(n) ? n : 0; };
+    document.querySelectorAll("#cost [data-num]").forEach((el) => el.addEventListener("input", () => { const r = raw(el); el.value = r ? Number(r.split(".")[0] || 0).toLocaleString("en-US") : ""; }));
+    function loanCost(amt, rate, pts, broker, fees, months, pay) {
+      const r = rate / 100 / 12; let monthly, interest;
+      if (pay === "amort" && r > 0) {
+        monthly = amt * r / (1 - Math.pow(1 + r, -360));
+        let bal = amt; interest = 0;
+        for (let m = 0; m < months; m++) { const i = bal * r; interest += i; bal -= (monthly - i); }
+      } else { monthly = amt * r; interest = amt * r * months; }
+      const points = amt * pts / 100, brokerFee = amt * broker / 100;
+      return { monthly, interest, points, brokerFee, fees, total: interest + points + brokerFee + fees };
+    }
+    function costCalc() {
+      const amt = num("kAmt"), months = Math.max(1, Math.round(num("kMonths"))), pay = $("kPay").value;
+      const a = loanCost(amt, num("kRate"), num("kPts"), num("kBroker"), num("kFees"), months, pay);
+      const b = loanCost(amt, num("xRate"), num("xPts"), num("xBroker"), num("xFees"), months, pay);
+      const pct = (v) => amt ? ` (${(v / amt * 100).toFixed(1)}% of the loan)` : "";
+      $("oMonthly").textContent = usd(a.monthly); $("oInt").textContent = usd(a.interest); $("oPts").textContent = usd(a.points);
+      $("oBroker").textContent = usd(a.brokerFee); $("oFees").textContent = usd(a.fees); $("oTot").textContent = usd(a.total);
+      $("pMonthly").textContent = usd(b.monthly); $("pInt").textContent = usd(b.interest); $("pPts").textContent = usd(b.points + b.brokerFee);
+      $("pFees").textContent = usd(b.fees); $("pTot").textContent = usd(b.total);
+      const d = b.total - a.total, s = $("kSave");
+      if (!amt) { s.className = "save neg"; s.textContent = "Enter a loan amount to compare."; return; }
+      if (!num("xRate")) { s.className = "save neg"; s.innerHTML = '<i class="fas fa-info-circle"></i> Enter another quote on the right to see the difference.'; return; }
+      if (!num("kRate")) { s.className = "save neg"; s.innerHTML = '<i class="fas fa-info-circle"></i> This program\'s rate is quoted per deal. Enter the rate from your term sheet or a recent quote to compare.'; return; }
+      s.className = d >= 0 ? "save" : "save neg";
+      s.innerHTML = d >= 0
+        ? `<i class="fas fa-piggy-bank"></i> You'd keep ${usd(d)} over ${months} months compared with the other quote. Total cost ${usd(a.total)}${pct(a.total)}.`
+        : `<i class="fas fa-info-circle"></i> The other quote costs ${usd(-d)} less over ${months} months. Call us at 214-702-1519 and we'll see whether another lender can beat it.`;
+    }
+    function setProgram(k, scroll) {
+      const P = PROGRAMS[k] || PROGRAMS.flip; $("kProg").value = PROGRAMS[k] ? k : "flip";
+      $("kRate").value = P.rate == null ? "" : P.rate; $("kPts").value = P.pts; $("kMonths").value = P.months; $("kPay").value = P.pay;
+      // Example comparison only for short-term loans (a sample hard-money quote); otherwise wait for the visitor's own quote.
+      if (!userQuote) { $("xRate").value = P.cmp ? P.cmp[0] : ""; $("xPts").value = P.cmp ? P.cmp[1] : ""; }
+      $("kApply").href = `apply.html?program=${encodeURIComponent($("kProg").value)}&type=${P.type}`;
+      $("kApply").innerHTML = `<i class="fas fa-file-signature"></i> Apply for ${P.name}`;
+      costCalc();
+      if (scroll) document.getElementById("cost").scrollIntoView({ behavior: "smooth" });
+    }
+    let userQuote = false;
+    ["xRate", "xPts", "xBroker", "xFees"].forEach((id) => $(id).addEventListener("input", () => { userQuote = true; }));
+    $("kProg").addEventListener("change", () => setProgram($("kProg").value));
+    document.querySelectorAll("#cost input, #cost select").forEach((el) => { if (el.id !== "kProg") el.addEventListener("input", costCalc); });
+    document.querySelectorAll('a.co[href*="program="]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const k = new URL(a.href).searchParams.get("program"); history.replaceState(null, "", `?program=${k}#cost`); setProgram(k, true); }));
+    setProgram(new URLSearchParams(location.search).get("program") || "flip", false);
   </script>
   <script type="module" src="js/shabbat-banner.js"></script>
 </body>

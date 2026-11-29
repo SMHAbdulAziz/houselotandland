@@ -20,6 +20,16 @@ export const EXIT_STRATEGIES = {
   refinance:    { name: "Refinance and hold (rental)", agent: 0.0, title: 0.015, misc: 0.01 },
 };
 
+// The six programs on funding.html (each card links to apply.html?program=<key>&type=<loan type>).
+export const PROGRAMS = {
+  flip: "Fix & Flip / Bridge",
+  jumbo: "Bridge Jumbo",
+  rental: "Long-Term Rental (DSCR)",
+  construction: "New Construction",
+  stc: "Short-Term Commercial",
+  ltc: "Long-Term Commercial",
+};
+
 export const LOAN_TYPES = {
   fix_flip: "Fix and flip",
   bridge: "Bridge (short term, light or no rehab)",

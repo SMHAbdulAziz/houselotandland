@@ -110,6 +110,8 @@
           <h2 id="h1s"><span class="n">1</span>The deal</h2>
           <p class="sub">The numbers drive your estimate. Best guesses are fine; we'll confirm them with you.</p>
           <div class="grid">
+            <input type="hidden" name="program" id="program">
+            <div class="full" id="progBanner" hidden style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:.7rem .9rem;font-size:.95rem"></div>
             <label class="f full"><span class="req">Loan type</span>
               <select name="loan_type" id="loan_type">
                 <option value="fix_flip">Fix and flip</option>
@@ -228,7 +230,7 @@
         <section class="ap-card" aria-labelledby="h4s">
           <h2 id="h4s"><span class="n">4</span>Confirm and submit</h2>
           <label class="check"><input type="checkbox" name="business_purpose" id="bp" required>
-            <span><strong>Business purpose.</strong> This loan is for a business purpose: buying, renovating, refinancing or holding investment property. No borrower or guarantor, and no family member of theirs, will live in the property.</span></label>
+            <span><strong>Business purpose.</strong> This loan is for a business purpose: buying, renovating, refinancing or holding investment property. No borrower or guarantor, and no family member of theirs, expects to live in the property for more than 14 days in the next 12 months.</span></label>
           <label class="check"><input type="checkbox" name="consent" id="consent">
             <span id="consentText">I agree that House Lot &amp; Land Sales Co. LLC may call or text me at the phone number above about this loan request, including by automated means. Message and data rates may apply. Reply STOP to opt out. Consent is not required to apply.</span></label>
           <button class="submit" id="submitBtn" type="submit">Submit application</button>
@@ -342,6 +344,11 @@
       if (q.get("type") && form.elements.loan_type.querySelector(`option[value="${CSS.escape(q.get("type"))}"]`)) form.elements.loan_type.value = q.get("type");
       [["pp", "purchase_price"], ["arv", "arv"], ["rehab", "rehab"]].forEach(([k, n]) => { if (q.get(k)) form.elements[n].value = fmt(q.get(k)); });
       if (q.get("exit") && form.elements.exit_strategy.querySelector(`option[value="${CSS.escape(q.get("exit"))}"]`)) form.elements.exit_strategy.value = q.get("exit");
+      // Program chosen on the funding page (apply.html?program=jumbo&type=fix_flip)
+      const PROG = { flip: "Fix & Flip / Bridge", jumbo: "Bridge Jumbo", rental: "Long-Term Rental (DSCR)", construction: "New Construction", stc: "Short-Term Commercial", ltc: "Long-Term Commercial" };
+      const pk = q.get("program");
+      if (pk && PROG[pk]) { $("program").value = pk; const b = $("progBanner"); b.hidden = false;
+        b.innerHTML = `Applying for <strong>${PROG[pk]}</strong>. <a href="funding.html?program=${pk}#cost">See the total cost</a> · <a href="funding.html#programs">Change program</a>`; }
     })();
     update();
 
