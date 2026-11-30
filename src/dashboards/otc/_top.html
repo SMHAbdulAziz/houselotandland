@@ -9,7 +9,7 @@
 .t{font-size:.78rem;border-radius:999px;padding:3px 9px;border:1px solid currentColor;display:inline-flex;gap:5px;align-items:center}
 .t.pass{color:var(--ok)}.t.fail{color:var(--bad)}.t.unk{color:var(--muted);border-style:dashed}
 .verdict{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:999px}
-.verdict.q{background:var(--ok);color:var(--surface)}.verdict.f{background:var(--bad);color:var(--surface)}.verdict.n{border:1px dashed var(--muted);color:var(--muted)}
+.verdict.q{background:var(--ok);color:var(--surface)}.verdict.r{background:var(--warn);color:var(--surface)}.t.near{color:var(--warn)}.verdict.f{background:var(--bad);color:var(--surface)}.verdict.n{border:1px dashed var(--muted);color:var(--muted)}
 .math{font-family:var(--f-mono);font-size:.8rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
 .math b{font-weight:600}
 .bb{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
@@ -21,6 +21,13 @@
 .warnbox{border-left:3px solid var(--warn);padding:6px 10px;font-size:.85rem;background:var(--bg);border-radius:0 8px 8px 0}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .filters select{width:auto}
+.imp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+.imp textarea{min-height:110px}
+.imp .drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--muted);font-size:.9rem}
+.imp .drop.on{border-color:var(--accent);color:var(--ink)}
+.imp table{width:100%;border-collapse:collapse;font-size:.85rem}.imp th,.imp td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.imp .tw{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.imp .files span{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:2px 8px;margin:2px 4px 2px 0;font-size:.82rem}
 </style>
 
 <div class="wrap">
@@ -29,7 +36,7 @@
       <h1>OTC Tax Parcel Finder</h1>
       <p class="sub">Over-the-counter tax deeds and liens, plus Texas struck-off resale, scored against your buy box</p>
     </div>
-    <div class="acts"><button id="bbBtn" type="button" aria-expanded="false" aria-controls="bbBox">Buy box</button><button id="findBtn" type="button" aria-expanded="false" aria-controls="finder">Find parcels</button><button id="hubBtn" type="button" title="Two-way sync with the OTC tax parcels track in the back office (houselotandland.org/office)">Sync back office</button><button class="primary" id="addBtn" type="button">+ Add parcel</button></div>
+    <div class="acts"><button id="bbBtn" type="button" aria-expanded="false" aria-controls="bbBox">Buy box</button><button id="impBtn" type="button" aria-expanded="false" aria-controls="impBox">Import list</button><button id="findBtn" type="button" aria-expanded="false" aria-controls="finder">Find parcels</button><button id="hubBtn" type="button" title="Two-way sync with the OTC tax parcels track in the back office (houselotandland.org/office)">Sync back office</button><button class="primary" id="addBtn" type="button">+ Add parcel</button></div>
   </header>
   <p class="note" id="hubStatus" aria-live="polite"></p>
 
@@ -38,6 +45,7 @@
     <p class="note" style="margin:0">Every parcel is scored live against these numbers, and the weekly scan uses them too. Change them any time; scores update right away.</p>
     <div class="bbgrid">
       <label>Max OTC purchase price ($)<input id="bb-maxPrice" type="number" min="0" step="50" inputmode="numeric"></label>
+      <label>"Near buy box" up to ($)<input id="bb-nearMax" type="number" min="0" step="100" inputmode="numeric"></label>
       <label>Max other liens, total ($)<input id="bb-maxLiens" type="number" min="0" step="500" inputmode="numeric"></label>
       <label>Comps value ≥ this × total cost<input id="bb-multiple" type="number" min="1" step="0.5" inputmode="decimal"></label>
       <label>Min. number of comps<input id="bb-minComps" type="number" min="1" step="1" inputmode="numeric"></label>
@@ -49,6 +57,27 @@
     <div><div class="flabel">Parcel kinds</div><div class="chips" id="bb-kinds"></div></div>
     <label>Only these states (2-letter, comma-separated; blank = any state that lets non-residents buy)<input id="bb-states" placeholder="FL, AZ, CO, AL, IA, TX"></label>
     <div class="acts"><button class="primary" id="bbSave" type="button">Save buy box</button><button id="bbReset" type="button">Reset to defaults</button></div>
+  </section>
+
+  <section class="imp" id="impBox" hidden aria-labelledby="h-imp">
+    <div class="row1"><h2 id="h-imp" style="font-family:var(--f-display);margin:0;font-size:1.15rem">Import a list</h2><span class="note">Uses your Claude plan, not BatchData</span></div>
+    <p class="note" style="margin:0">Open a county or state list in your own browser (RealTDM, the Arkansas or Mississippi state land sites, a clerk's PDF), then download it, copy it, or take screenshots. Drop the files here or paste the text. Claude reads every parcel and you choose which to add; each one is scored against your buy box.</p>
+    <div class="drop" id="impDrop">Drop files here (CSV, Excel saved as CSV, text, PDF, screenshots) or <button type="button" id="impPick">choose files</button><input type="file" id="impFile" multiple hidden accept=".csv,.tsv,.txt,.json,.pdf,.html,.htm,image/*"></div>
+    <div class="files" id="impFiles"></div>
+    <label>Or paste the list<textarea id="impText" placeholder="Paste rows from the county site here"></textarea></label>
+    <div class="grid2">
+      <label>Kind (if the list doesn't say)<select id="imp-kind"><option value="">Let Claude decide</option><option value="deed">OTC tax deed</option><option value="lien">OTC tax lien</option><option value="struck">Texas struck-off resale</option></select></label>
+      <label>State (if the list doesn't say)<select id="imp-state"><option value="">Let Claude decide</option></select></label>
+      <label>County (if the list doesn't say)<input id="imp-county" placeholder="Putnam"></label>
+      <label>List name<input id="imp-source" placeholder="Putnam County Lands Available for Taxes, Nov 2026"></label>
+    </div>
+    <label>List link (optional)<input id="imp-url" type="url" placeholder="https://"></label>
+    <div class="acts"><button class="primary" id="impRead" type="button">Read the list</button><button type="button" id="impClear">Clear</button><span class="note" id="impState" aria-live="polite"></span></div>
+    <div id="impPreview" hidden>
+      <div class="acts"><label class="inline"><input type="checkbox" id="impOnlyNear" checked> Only parcels at or under the "near" price</label><span class="note" id="impCounts"></span></div>
+      <div class="tw"><table><thead><tr><th><input type="checkbox" id="impAll" checked aria-label="Select all"></th><th>Parcel</th><th>County, state</th><th>Kind</th><th>Price</th><th>Deadline</th><th>Note</th></tr></thead><tbody id="impRows"></tbody></table></div>
+      <div class="acts"><button class="primary" id="impAdd" type="button">Add selected</button></div>
+    </div>
   </section>
 
   <section class="finder" id="finder" hidden aria-labelledby="h-find">

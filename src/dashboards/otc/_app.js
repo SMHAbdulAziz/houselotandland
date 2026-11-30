@@ -4,7 +4,7 @@
 // Every parcel is scored live against the buy box: price, flood zone, other liens, comps (count and median vs. multiple × total cost).
 const STAGES=["Found","Screened","Checked","Qualifies","Buying","Bought","Redemption / title","Sold","Pass"];
 const KINDS={deed:"OTC tax deed",lien:"OTC tax lien",struck:"Texas struck-off resale"};
-const DEF_BB={maxPrice:1000,maxLiens:5000,multiple:5,minComps:3,compMonths:12,compMiles:1,noFlood:true,kinds:["deed","lien","struck"],states:[],quietTitle:1500};
+const DEF_BB={maxPrice:1000,nearMax:2500,maxLiens:5000,multiple:5,minComps:3,compMonths:12,compMiles:1,noFlood:true,kinds:["deed","lien","struck"],states:[],quietTitle:1500};
 const SCAN_TASK="trig_011BbbxoeBe63M7ELjcmyE3H";
 let rows=[],bb={...DEF_BB},bbSaved=null,stageF=null,verdictF="",editing=null,col=null,dbRef=null,mcpRef=null,readOnly=false,run=null;
 const $=id=>document.getElementById(id);
@@ -24,7 +24,8 @@ function score(r,B=bb){
   const inStates=!B.states||!B.states.length||B.states.includes(String(r.state||"").toUpperCase());
   const inKinds=(B.kinds||[]).includes(r.kind);
   t.push({k:"box",label:inKinds&&inStates?"In buy box":"Outside buy box",st:inKinds&&inStates?"pass":"fail",why:!inKinds?`${KINDS[r.kind]||"This kind"} isn't selected in the buy box`:!inStates?`${r.state||"This state"} isn't in the buy box states`:""});
-  t.push(c.price==null?{k:"price",label:"Price unknown",st:"unk"}:{k:"price",label:`Price ${usd(c.price)}`,st:c.price<=B.maxPrice?"pass":"fail",why:c.price>B.maxPrice?`over ${usd(B.maxPrice)}`:""});
+  const near=Math.max(+B.nearMax||0,+B.maxPrice||0);
+  t.push(c.price==null?{k:"price",label:"Price unknown",st:"unk"}:{k:"price",label:`Price ${usd(c.price)}`,st:c.price<=B.maxPrice?"pass":c.price<=near?"near":"fail",why:c.price>B.maxPrice?(c.price<=near?`over ${usd(B.maxPrice)}, within the near band`:`over ${usd(near)}`):""});
   if(B.noFlood){const f=r.flood||{};t.push(f.sfha===true?{k:"flood",label:`Flood zone${f.zone?" "+f.zone:""}`,st:"fail"}:f.sfha===false?{k:"flood",label:`No flood zone${f.zone?" ("+f.zone+")":""}`,st:"pass"}:{k:"flood",label:"Flood unknown",st:"unk"})}
   t.push(!c.liensKnown?{k:"liens",label:"Liens unknown",st:"unk"}:{k:"liens",label:`Other liens ${usd(c.liens)}`,st:c.liens<=B.maxLiens?"pass":"fail",why:c.liens>B.maxLiens?`over ${usd(B.maxLiens)}`:""});
   const cp=r.comps,need=B.multiple*c.total;
@@ -32,10 +33,10 @@ function score(r,B=bb){
   else if(cp.count<B.minComps)t.push({k:"comps",label:`${cp.count} comp${cp.count===1?"":"s"} (need ${B.minComps})`,st:"fail"});
   else if(cp.median==null)t.push({k:"comps",label:`${cp.count} comps, no prices`,st:"unk"});
   else t.push({k:"comps",label:`Comps median ${usd(cp.median)} vs ${usd(need)} needed`,st:cp.median>=need?(c.liensKnown?"pass":"unk"):"fail",why:!c.liensKnown&&cp.median>=need?"passes at $0 liens; check liens":""});
-  const verdict=t.some(x=>x.st==="fail")?"f":t.every(x=>x.st==="pass")?"q":"n";
+  const verdict=t.some(x=>x.st==="fail")?"f":t.some(x=>x.st==="near")?"r":t.every(x=>x.st==="pass")?"q":"n";
   return{tests:t,verdict,cost:c,need};
 }
-const VERDICT={q:"Qualifies",n:"Needs check",f:"Fails"};
+const VERDICT={q:"Qualifies",r:"Near buy box",n:"Needs check",f:"Fails"};
 
 /* ---------- list ---------- */
 function searchMatch(rec,q){const words=String(q||"").toLowerCase().trim().split(/\s+/).filter(Boolean);if(!words.length)return true;
@@ -45,13 +46,13 @@ function render(){
   const counts=Object.fromEntries(STAGES.map(s=>[s,0]));rows.forEach(r=>{if(counts[r.stage]!=null)counts[r.stage]++});
   $("pipe").innerHTML=STAGES.map(s=>`<button type="button" class="stage" data-s="${esc(s)}" aria-pressed="${stageF===s}"><b>${counts[s]}</b><span>${esc(s)}</span></button>`).join("");
   const scored=rows.map(r=>({r,s:score(r)}));
-  const vc={q:0,n:0,f:0};scored.forEach(x=>vc[x.s.verdict]++);
-  $("vchips").innerHTML=[["","All"],["q",`Qualifies (${vc.q})`],["n",`Needs check (${vc.n})`],["f",`Fails (${vc.f})`]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${verdictF===v}">${esc(l)}</button>`).join("");
+  const vc={q:0,r:0,n:0,f:0};scored.forEach(x=>vc[x.s.verdict]++);
+  $("vchips").innerHTML=[["","All"],["q",`Qualifies (${vc.q})`],["r",`Near (${vc.r})`],["n",`Needs check (${vc.n})`],["f",`Fails (${vc.f})`]].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${verdictF===v}">${esc(l)}</button>`).join("");
   const sts=[...new Set(rows.map(r=>r.state).filter(Boolean))].sort();const sf=$("stateF"),cur=sf.value;
   sf.innerHTML=`<option value="">All states</option>`+sts.map(s=>`<option ${s===cur?"selected":""}>${esc(s)}</option>`).join("");
   const q=$("listSearch").value,kf=$("kindF").value,stf=sf.value,today=new Date().toISOString().slice(0,10);
   const vis=scored.filter(({r,s})=>searchMatch(r,q)&&(!stageF||r.stage===stageF)&&(!verdictF||s.verdict===verdictF)&&(!kf||r.kind===kf)&&(!stf||r.state===stf))
-    .sort((a,b)=>"qnf".indexOf(a.s.verdict)-"qnf".indexOf(b.s.verdict)||(a.r.deadline||"9").localeCompare(b.r.deadline||"9")||(num(a.r.price)??1e9)-(num(b.r.price)??1e9));
+    .sort((a,b)=>"qrnf".indexOf(a.s.verdict)-"qrnf".indexOf(b.s.verdict)||(a.r.deadline||"9").localeCompare(b.r.deadline||"9")||(num(a.r.price)??1e9)-(num(b.r.price)??1e9));
   if(!listPager)listPager=makePager("listPager","hll_otc_rows",render,"");
   const shown=listPager.slice(vis);
   $("list").innerHTML=vis.length?shown.map(({r,s})=>card(r,s,today)).join(""):`<div class="empty">${rows.length?"No parcels match this filter.":"No parcels yet. Tap “Find parcels” to scan county lists, or “+ Add parcel” to enter one."}</div>`;
@@ -64,7 +65,7 @@ function card(r,s,today){
       <div><p class="name">${esc(r.name||r.address||("Parcel "+(r.apn||"")))}</p><div class="loc">${esc(loc)}${r.county?` · ${esc(r.county)} Co.`:""}${r.apn?` · APN ${esc(r.apn)}`:""} · ${esc(KINDS[r.kind]||"Kind?")}${r.landUse?` · ${esc(r.landUse)}`:""}${r.acres?` · ${esc(r.acres)} ac`:""}</div></div>
       <div class="pills"><span class="verdict ${s.verdict}">${VERDICT[s.verdict]}</span><span class="pill st">${esc(r.stage||"Found")}</span></div>
     </div>
-    <div class="tests">${s.tests.map(t=>`<span class="t ${t.st}" title="${esc(t.why||"")}">${t.st==="pass"?"✓":t.st==="fail"?"✗":"?"} ${esc(t.label)}</span>`).join("")}</div>
+    <div class="tests">${s.tests.map(t=>`<span class="t ${t.st}" title="${esc(t.why||"")}">${t.st==="pass"?"✓":t.st==="fail"?"✗":t.st==="near"?"≈":"?"} ${esc(t.label)}</span>`).join("")}</div>
     <div class="math">Cost: <b>${usd(c.price)}</b> price${c.fees?` + ${usd(c.fees)} fees`:""} + ${c.liensKnown?usd(c.liens):"? "} liens = <b>${usd(c.total)}</b>${c.liensKnown?"":" (liens unknown)"} · × ${bb.multiple} = <b>${usd(s.need)}</b> needed
       ${cp&&cp.median!=null?` · comps median <b>${usd(cp.median)}</b> (${cp.count} sales${cp.avg!=null?`, avg ${usd(cp.avg)}`:""})`:""}${Number(r.appraised)>0?` · county appraised ${usd(r.appraised)} → FMV <b>${usd(r.fmv||DealAdvisor.fmv(r.appraised))}</b>`:""}${qt?` · quiet title est. ${usd(qt)} (not in the test)`:""}</div>
     ${r.kind==="lien"?`<p class="warnbox">Tax lien: you buy the lien certificate, not the property. The owner can redeem with interest; you only get the parcel if they don't, after the state's redemption period and foreclosure steps.</p>`:""}
@@ -198,7 +199,7 @@ async function checkParcel(id,btn){
 }
 
 /* ---------- buy box settings ---------- */
-const BBN=["maxPrice","maxLiens","multiple","minComps","compMonths","compMiles","quietTitle"];
+const BBN=["maxPrice","nearMax","maxLiens","multiple","minComps","compMonths","compMiles","quietTitle"];
 function renderBB(){
   BBN.forEach(k=>{if(document.activeElement!==$("bb-"+k))$("bb-"+k).value=bb[k]});
   $("bb-noFlood").checked=!!bb.noFlood;
@@ -214,10 +215,108 @@ $("bb-states").addEventListener("input",e=>{bb.states=[...new Set(e.target.value
 $("bbBtn").onclick=()=>{const f=$("bbBox");f.hidden=!f.hidden;$("bbBtn").setAttribute("aria-expanded",String(!f.hidden));if(!f.hidden)f.scrollIntoView({behavior:"smooth",block:"start"})};
 $("bbSave").onclick=async()=>{
   if(!dbRef)return;if(!bb.kinds.length){toast("Pick at least one parcel kind.");return}
-  const clean={...bb};BBN.forEach(k=>clean[k]=Math.max(0,+clean[k]||0));clean.multiple=Math.max(1,clean.multiple);clean.minComps=Math.max(1,Math.round(clean.minComps));clean.compMonths=Math.max(1,Math.min(60,Math.round(clean.compMonths)));
+  const clean={...bb};BBN.forEach(k=>clean[k]=Math.max(0,+clean[k]||0));clean.nearMax=Math.max(clean.nearMax,clean.maxPrice);clean.multiple=Math.max(1,clean.multiple);clean.minComps=Math.max(1,Math.round(clean.minComps));clean.compMonths=Math.max(1,Math.min(60,Math.round(clean.compMonths)));
   try{await dbRef.doc("config/buybox").set({...clean,updatedAt:new Date().toISOString()});toast("Buy box saved")}catch{toast("Couldn't save the buy box. Try again.")}
 };
 $("bbReset").onclick=()=>{bb={...DEF_BB,kinds:[...DEF_BB.kinds],states:[]};renderBB();render();toast("Defaults loaded. Tap Save buy box to keep them.")};
+
+/* ---------- import a list (Claude reads it through the sample capability) ---------- */
+let impFiles=[],impFound=[];
+$("imp-state").innerHTML+=Object.entries(HUB_STATES).map(([k,v])=>`<option value="${k}">${k} · ${v}</option>`).join("");
+$("impBtn").onclick=()=>{const f=$("impBox");f.hidden=!f.hidden;$("impBtn").setAttribute("aria-expanded",String(!f.hidden));if(!f.hidden)f.scrollIntoView({behavior:"smooth",block:"start"})};
+$("impPick").onclick=()=>$("impFile").click();
+$("impFile").onchange=()=>{addImpFiles($("impFile").files);$("impFile").value=""};
+const drop=$("impDrop");
+drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("on")});
+drop.addEventListener("dragleave",()=>drop.classList.remove("on"));
+drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("on");addImpFiles(e.dataTransfer.files)});
+$("impText").addEventListener("paste",e=>{const fs=Array.from(e.clipboardData&&e.clipboardData.files||[]);if(fs.length){e.preventDefault();addImpFiles(fs)}});
+const limitP=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))]);
+async function addImpFiles(list){
+  for(const f of Array.from(list||[])){
+    if(f.size>25*1024*1024){toast(`${f.name} is over 25 MB.`);continue}
+    try{f._buf=await limitP(f.arrayBuffer(),10000)}catch(_){toast(`Couldn't open ${f.name}. If it's in iCloud or Google Drive, download it first.`);continue}
+    impFiles.push(f);
+  }
+  renderImpFiles();
+}
+function renderImpFiles(){$("impFiles").innerHTML=impFiles.map((f,i)=>`<span>${esc(f.name)} <button type="button" data-rmf="${i}" aria-label="Remove" style="border:0;background:none;padding:0;cursor:pointer">×</button></span>`).join("")}
+$("impFiles").onclick=e=>{const b=e.target.closest("[data-rmf]");if(b){impFiles.splice(+b.dataset.rmf,1);renderImpFiles()}};
+$("impClear").onclick=()=>{impFiles=[];impFound=[];$("impText").value="";renderImpFiles();$("impPreview").hidden=true;$("impState").textContent=""};
+let pdfLib=null;
+function loadPdf(){if(pdfLib)return pdfLib;const base="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  pdfLib=new Promise((res,rej)=>{const s=document.createElement("script");s.src=base+"pdf.min.js";s.onload=()=>{const lib=window.pdfjsLib;if(!lib)return rej(new Error("pdf"));lib.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.js";
+    const w=document.createElement("script");w.src=base+"pdf.worker.min.js";w.onload=()=>res(lib);w.onerror=()=>res(lib);document.head.appendChild(w)};s.onerror=()=>{pdfLib=null;rej(new Error("pdf"))};document.head.appendChild(s)});return pdfLib}
+async function pdfParts(f,maxImg){
+  const lib=await limitP(loadPdf(),20000);const doc=await limitP(lib.getDocument({data:new Uint8Array(f._buf.slice(0)),isEvalSupported:false}).promise,30000);
+  let text="";for(let p=1;p<=Math.min(doc.numPages,80);p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();text+=`\n[page ${p}]\n`+tc.items.map(i=>i.str+(i.hasEOL?"\n":" ")).join("")}
+  const images=[];if(text.replace(/\[page \d+\]|\s/g,"").length<200){for(let p=1;p<=Math.min(doc.numPages,maxImg);p++){const pg=await doc.getPage(p);const vp=pg.getViewport({scale:1});const sc=Math.min(2,1600/Math.max(vp.width,vp.height));const v2=pg.getViewport({scale:sc});const c=document.createElement("canvas");c.width=v2.width;c.height=v2.height;await pg.render({canvasContext:c.getContext("2d"),viewport:v2}).promise;const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.85));if(b)images.push(b)}}
+  return{text:text.trim(),images};
+}
+const IMP_PROMPT=(hints,part,total)=>`You are reading part ${part} of ${total} of a government list of tax-delinquent, tax-forfeited or struck-off properties that may be sold over the counter. Extract EVERY property row in this part. Return JSON only: {"parcels":[{"apn":"","address":"","city":"","zip":"","county":"","state":"","kind":"","price":null,"fees":null,"deadline":"","landUse":"","acres":"","appraised":null,"notes":""}]}.
+Rules: apn = parcel / account / tax deed / certificate number as written. address = street address only (empty if only a legal description). state = 2-letter code. kind = "deed" for tax deeds, lands available for taxes, state-held or tax-forfeited land; "lien" for tax lien certificates; "struck" for Texas struck-off / tax resale property. price = the amount to buy it now (opening bid, minimum bid, purchase price or certificate amount) as a number, null if not shown. fees = stated extra purchase or recording fees as a number, else null. deadline = a stated buy-by or bid date as YYYY-MM-DD, else "". appraised = assessed or market value as a number if shown, else null. notes = up to one short sentence of anything important (legal description if there is no address, redemption, "sold", "pending"). Use only what the list says; never guess a value. If a row is marked sold, pending or withdrawn, still include it with that in notes.
+Defaults from Harvey when the list doesn't say: ${JSON.stringify(hints)}.`;
+$("impRead").onclick=async()=>{
+  const st=$("impState"),btn=$("impRead");
+  const text=$("impText").value.trim();if(!text&&!impFiles.length){st.textContent="Paste a list or add a file first.";return}
+  const sample=await claude.use("sample").catch(()=>null);if(!sample){st.textContent="Claude isn't available in this view. Open the dashboard in claude.ai.";return}
+  const lim=await sample.limits().catch(()=>null),maxImg=lim&&lim.images?lim.images.maxCount||0:0;
+  btn.disabled=true;impFound=[];$("impPreview").hidden=true;
+  const hints={kind:$("imp-kind").value||null,state:$("imp-state").value||null,county:$("imp-county").value.trim()||null};
+  const jobs=[];const CH=14000;
+  const pushText=t=>{for(let i=0;i<t.length;i+=CH){let end=Math.min(t.length,i+CH);if(end<t.length){const nl=t.lastIndexOf("\n",end);if(nl>i+CH*0.6)end=nl}jobs.push({text:t.slice(i,end)});if(end!==i+CH)i=end-CH}};
+  try{
+    if(text)pushText(text);
+    for(const f of impFiles){
+      st.textContent=`Opening ${f.name}…`;
+      if(/^image\//.test(f.type)){if(!maxImg){toast("Screenshots can't be sent from this view.");continue}jobs.push({text:`(screenshot: ${f.name})`,images:[new Blob([f._buf],{type:f.type})]});continue}
+      if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){try{const r=await pdfParts(f,Math.min(maxImg,4));if(r.text.replace(/\[page \d+\]|\s/g,"").length>=200)pushText(`File: ${f.name}\n${r.text}`);else if(r.images.length)for(const b of r.images)jobs.push({text:`(scanned PDF page from ${f.name})`,images:[b]});else toast(`${f.name} has no readable text.`)}catch(_){toast(`Couldn't read ${f.name}. Try copying its text instead.`)}continue}
+      pushText(`File: ${f.name}\n`+new TextDecoder().decode(f._buf));
+    }
+    if(jobs.length>40){st.textContent=`That's a big list (${jobs.length} parts). Reading the first 40; import the rest in a second pass.`;jobs.length=40}
+    let n=0;
+    for(const j of jobs){
+      n++;st.textContent=`Claude is reading part ${n} of ${jobs.length}… (${impFound.length} parcels so far)`;
+      try{const res=await sample.json([{role:"user",content:IMP_PROMPT(hints,n,jobs.length)+"\n\n--- LIST ---\n"+j.text}],{modelTier:"default",cache:false,...(j.images?{images:j.images}:{})});
+        (res&&Array.isArray(res.parcels)?res.parcels:[]).forEach(p=>impFound.push(p))}
+      catch(e){if(e&&e.code==="rate_limited"){st.textContent="Claude's usage limit was reached; showing what was read so far.";break}if(e&&e.code==="not_granted"){st.textContent="Claude isn't allowed for this dashboard. Allow it in the artifact's Permissions and try again.";btn.disabled=false;return}}
+    }
+  }catch(_){st.textContent="Something went wrong reading the list. Try again."}
+  btn.disabled=false;showImport();
+};
+function impKey(p){return [String(p.state||"").toLowerCase(),String(p.county||"").toLowerCase().replace(/[^a-z0-9]/g,""),String(p.apn||"").toLowerCase().replace(/[^a-z0-9]/g,"")].join("|")}
+function addrKey(p){return (String(p.address||"").toLowerCase().replace(/[^a-z0-9]/g,"")+"|"+String(p.zip||"").slice(0,5))}
+function showImport(){
+  const hints={kind:$("imp-kind").value,state:$("imp-state").value,county:$("imp-county").value.trim()};
+  const have=new Set(rows.flatMap(r=>[r.apn?impKey(r):null,r.address?addrKey(r):null].filter(Boolean))),seen=new Set();
+  impFound=impFound.map(p=>{const q={...p};q.kind=KINDS[q.kind]?q.kind:(hints.kind||"deed");q.state=hubNormState(q.state)||hints.state||"";q.county=String(q.county||hints.county||"").replace(/\s+county$/i,"");q.price=num(q.price);q.fees=num(q.fees);q.appraised=num(q.appraised);
+    const k1=q.apn?impKey(q):null,k2=q.address?addrKey(q):null;q._dup=(k1&&have.has(k1))||(k2&&have.has(k2))||(k1&&seen.has(k1))||(k2&&seen.has(k2));if(k1)seen.add(k1);if(k2)seen.add(k2);
+    q._ok=!!(q.apn||q.address);return q});
+  const near=Math.max(+bb.nearMax||0,+bb.maxPrice||0),only=$("impOnlyNear").checked;
+  const show=impFound.filter(p=>p._ok&&!p._dup&&(!only||(p.price!=null&&p.price<=near)));
+  const cIn=impFound.filter(p=>p.price!=null&&p.price<=bb.maxPrice&&!p._dup).length,cNear=impFound.filter(p=>p.price!=null&&p.price>bb.maxPrice&&p.price<=near&&!p._dup).length,cDup=impFound.filter(p=>p._dup).length;
+  $("impCounts").textContent=`${impFound.length} read · ${cIn} at or under ${usd(bb.maxPrice)} · ${cNear} near (to ${usd(near)}) · ${cDup} already here`;
+  $("impRows").innerHTML=show.map(p=>{const i=impFound.indexOf(p);return `<tr><td><input type="checkbox" data-imp="${i}" checked></td><td>${esc(p.address||"")}${p.apn?`<br><span class="note">APN ${esc(p.apn)}</span>`:""}</td><td>${esc([p.county,p.state].filter(Boolean).join(", "))}</td><td>${esc(KINDS[p.kind]||"")}</td><td>${usd(p.price)}</td><td>${esc(p.deadline||"")}</td><td class="note">${esc(p.notes||"")}</td></tr>`}).join("")||`<tr><td colspan="7" class="note">Nothing new to add${only?" at or under the near price":""}.</td></tr>`;
+  $("impAll").checked=true;$("impPreview").hidden=false;
+  $("impState").textContent=impFound.length?`Done. Check the rows below, then add them.`:"Claude didn't find any parcel rows. Try copying the table text or a clearer screenshot.";
+}
+$("impOnlyNear").onchange=()=>showImport();
+$("impAll").onchange=e=>document.querySelectorAll("[data-imp]").forEach(c=>c.checked=e.target.checked);
+$("impAdd").onclick=async()=>{
+  if(!col||readOnly){toast("You have view-only access here.");return}
+  const pick=[...document.querySelectorAll("[data-imp]:checked")].map(c=>impFound[+c.dataset.imp]).filter(Boolean);
+  if(!pick.length){toast("Select at least one parcel.");return}
+  const btn=$("impAdd");btn.disabled=true;let added=0;const now=new Date().toISOString(),src=$("imp-source").value.trim(),url=$("imp-url").value.trim();
+  for(const p of pick.slice(0,300)){
+    const slug=("otc-"+[p.state,p.county,p.apn||p.address].join("-")).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);
+    const doc={name:p.address||("Parcel "+p.apn),kind:p.kind,state:p.state,county:p.county,city:p.city||"",zip:hubZip5(p.zip)||"",address:p.address||"",apn:p.apn||"",price:p.price,fees:p.fees,liens:null,liensSource:"",flood:{sfha:null},lat:null,lon:null,
+      landUse:p.landUse||"",acres:p.acres?String(p.acres):"",appraised:p.appraised,fmv:p.appraised>0?DealAdvisor.fmv(p.appraised):null,deadline:/^\d{4}-\d{2}-\d{2}$/.test(p.deadline||"")?p.deadline:"",stage:"Found",date:"",
+      next:"Verify on the county site and check title, access and other liens",sourceName:src,url:/^https:\/\//.test(url)?url:"",notes:p.notes||"",source:"Imported list",foundAt:now,updated:now};
+    try{const ex=await col.doc(slug).get();if(ex.exists)continue;await col.doc(slug).set(doc);added++;$("impState").textContent=`Adding… ${added} of ${pick.length}`}catch(_){}
+  }
+  btn.disabled=false;toast(`${added} parcel${added===1?"":"s"} added`);$("impState").textContent=`${added} added. They're scored in the list below.`;
+  const keys=new Set(rows.map(r=>impKey(r)));impFound.forEach(p=>{if(keys.has(impKey(p)))p._dup=true});showImport();
+};
 
 /* ---------- scan (scheduled task) ---------- */
 $("findBtn").onclick=()=>{const f=$("finder");f.hidden=!f.hidden;$("findBtn").setAttribute("aria-expanded",String(!f.hidden));if(!f.hidden)f.scrollIntoView({behavior:"smooth",block:"start"})};
@@ -231,7 +330,9 @@ function renderRun(){
     if(!stale){box.innerHTML=`<span class="pill warn">Scanning</span> ${esc(run.status==="running"?`Since ${when(run.startedAt)}. New parcels appear below as they're added.`:`Requested ${when(run.requestedAt)}. Starting up.`)}`;btn.disabled=true;return}
     box.innerHTML=`<span class="pill warn">No response</span> ${esc(`The scan requested ${when(run.requestedAt||run.startedAt)} hasn't reported back. You can start another.`)}`;return;
   }
-  if(run.status==="done")box.innerHTML=`<span class="pill ok">${run.added??0} added</span> ${esc(`${when(run.finishedAt)}. ${run.message||""}`)}`;
+  if(run.status==="done"){box.innerHTML=`<span class="pill ok">${run.added??0} added</span> ${esc(`${when(run.finishedAt)}. ${run.message||""}`)}`;
+    const nr=Array.isArray(run.notReadable)?run.notReadable.slice(0,60):[];
+    if(nr.length)box.innerHTML+=`<details style="margin-top:6px"><summary>${nr.length} list${nr.length===1?"":"s"} the scan couldn't read: open them yourself and use Import list</summary><ul style="margin:6px 0 0;padding-left:18px">${nr.map(s=>{const t=String(s);const m=t.match(/https:\/\/\S+/);const u=m?m[0].replace(/[).,]+$/,""):"";const name=u?t.replace(u,"").replace(/[:\s]+$/,""):t;return `<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(name||u)}</a>`:esc(name)}</li>`}).join("")}</ul></details>`;}
   else if(run.status==="failed")box.innerHTML=`<span class="pill bad">Didn't finish</span> ${esc(`${when(run.finishedAt)}. ${run.message||"The scan stopped."}`)}`;
 }
 async function runFail(message){try{await dbRef.doc("runs/latest").update({status:"failed",finishedAt:new Date().toISOString(),message})}catch{}toast(message);$("searchBtn").disabled=false}
