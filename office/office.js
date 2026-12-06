@@ -550,7 +550,8 @@ async function wireOwnerEmail(p, ds, contacts) {
   $("oeAddrWrap").hidden = !!mailAddress;
   const fill = () => {
     const v = Object.fromEntries(new FormData(f));
-    const r = renderOwnerEmail(v.tpl, v.lang, { recipient: v.recipient, lateOwner: v.late, property: propLine(p), propertyShort: p.address || p.name || "", mailAddress: mailAddress || v.mail || "" });
+    const tk = (OWNER_TEMPLATES[v.tpl] || {}).track, ref = ((ds.find((x) => x.track === tk && x.ref) || ds.find((x) => x.track === "wholesale" && x.ref) || ds.find((x) => x.ref)) || {}).ref || "";
+    const r = renderOwnerEmail(v.tpl, v.lang, { recipient: v.recipient, lateOwner: v.late, property: propLine(p), propertyShort: p.address || p.name || "", mailAddress: mailAddress || v.mail || "", ref });
     f.subject.value = r.subject; f.body.value = r.body;
   };
   fill();

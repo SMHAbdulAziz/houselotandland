@@ -1,10 +1,13 @@
 // Email drafts for owners and families, by track. Opened in Gmail (houselotandland@gmail.com) for Harvey to review and send;
 // nothing here sends on its own. Every draft carries the mailing address and an opt-out line (CAN-SPAM).
-// Fields: {greeting} {property} {property_short} {in_name} {my_name} {company} {phone} {mail_address}
+// Fields: {greeting} {property} {property_short} {in_name} {my_name} {company} {phone} {mail_address} {ref_line} {ref_subject}
+// Harvey's outreach rule (Dec 6, 2026): owner letters open with warmth about working together. When the owner has passed away
+// (every template here), care for the family comes first and the opener says he would be glad (not excited) to help.
+// Every draft carries the property's reference code: "(Ref HL-XXXXX)" in the subject and "Reference: HL-XXXXX" above the signature.
 
 const SIGN = {
-  en: "With sympathy,\n{my_name}\n{company}\n{phone}\n\n—\n{mail_address}\nIf you'd rather not hear from us, reply \"remove\" and we won't contact you again.",
-  es: "Con nuestro más sentido pésame,\n{my_name}\n{company}\n{phone}\n\n—\n{mail_address}\nSi prefiere que no le contactemos, responda \"no\" y no le escribiremos más.",
+  en: "{ref_line}With sympathy,\n{my_name}, President\n{company}\nPhone: {phone}\n\n—\n{mail_address}\nIf you'd rather not hear from us, reply \"remove\" and we won't contact you again.",
+  es: "{ref_line}Con nuestro más sentido pésame,\n{my_name}, Presidente\n{company}\nTeléfono: {phone}\n\n—\n{mail_address}\nSi prefiere que no le contactemos, responda \"no\" y no le escribiremos más.",
 };
 const NOT_YOU = {
   en: "There's no pressure and no obligation, and if the timing isn't right, I understand. If you're not the person handling the estate, I'd be grateful if you could pass this along to whoever is.",
@@ -14,9 +17,9 @@ const NOT_YOU = {
 export const OWNER_TEMPLATES = {
   "wholesale:deceased": {
     track: "wholesale", label: "Owner has passed away: cash offer, as-is",
-    en: { subject: "About {property_short}", body: `{greeting}
+    en: { subject: "About {property_short}{ref_subject}", body: `{greeting}
 
-I'm sorry for your loss. I'm reaching out about the property at {property}, which public records still show {in_name}.
+I'm sorry for your loss, and I hope you and your family are doing as well as can be at this time. I'm reaching out because I would be glad to help with the property at {property}, which public records still show {in_name}, in whatever way makes things easier for the family.
 
 Taking care of a loved one's home can be a lot: deciding what to keep, paying the taxes and insurance, keeping up the yard, and sorting out the paperwork. If the family is considering selling, {company} buys properties as-is, for cash:
 
@@ -30,9 +33,9 @@ ${NOT_YOU.en}
 If you'd like to talk, or would like a written cash offer, reply to this email or call me at {phone}.
 
 ${SIGN.en}` },
-    es: { subject: "Sobre la propiedad en {property_short}", body: `{greeting}
+    es: { subject: "Sobre la propiedad en {property_short}{ref_subject}", body: `{greeting}
 
-Lamento mucho su pérdida. Le escribo sobre la propiedad en {property}, que según los registros públicos todavía está {in_name}.
+Lamento mucho su pérdida, y espero que usted y su familia estén lo mejor posible en este momento. Le escribo porque con gusto le ayudaría con la propiedad en {property}, que según los registros públicos todavía está {in_name}, de la manera que le facilite las cosas a la familia.
 
 Hacerse cargo de la casa de un ser querido puede ser mucho: decidir qué conservar, pagar impuestos y seguro, mantener el jardín y arreglar los papeles. Si la familia está pensando en vender, {company} compra propiedades en su estado actual y al contado:
 
@@ -49,9 +52,9 @@ ${SIGN.es}` },
   },
   "subto:deceased": {
     track: "subto", label: "Owner has passed away: take over the mortgage payments",
-    en: { subject: "The mortgage on {property_short}", body: `{greeting}
+    en: { subject: "The mortgage on {property_short}{ref_subject}", body: `{greeting}
 
-I'm sorry for your loss. I'm reaching out about the property at {property}, which public records still show {in_name}.
+I'm sorry for your loss, and I hope you and your family are doing as well as can be at this time. I'm reaching out because I would be glad to help with the property at {property}, which public records still show {in_name}, in whatever way makes things easier for the family.
 
 When a homeowner passes away, the mortgage, taxes and insurance keep coming due while the family decides what to do, and missed payments can lead to foreclosure. If there's still a loan on the home and the family would like to be free of those payments, we may be able to help.
 
@@ -68,9 +71,9 @@ ${NOT_YOU.en}
 Reply to this email or call me at {phone}.
 
 ${SIGN.en}` },
-    es: { subject: "La hipoteca de {property_short}", body: `{greeting}
+    es: { subject: "La hipoteca de {property_short}{ref_subject}", body: `{greeting}
 
-Lamento mucho su pérdida. Le escribo sobre la propiedad en {property}, que según los registros públicos todavía está {in_name}.
+Lamento mucho su pérdida, y espero que usted y su familia estén lo mejor posible en este momento. Le escribo porque con gusto le ayudaría con la propiedad en {property}, que según los registros públicos todavía está {in_name}, de la manera que le facilite las cosas a la familia.
 
 Cuando fallece el dueño de una casa, la hipoteca, los impuestos y el seguro siguen venciendo mientras la familia decide qué hacer, y los pagos atrasados pueden terminar en una ejecución hipotecaria (foreclosure). Si la casa todavía tiene un préstamo y la familia quiere librarse de esos pagos, quizás podamos ayudar.
 
@@ -90,9 +93,9 @@ ${SIGN.es}` },
   },
   "creative:deceased": {
     track: "creative", label: "Owner has passed away: monthly payments to the estate (seller financing)",
-    en: { subject: "Options for {property_short}", body: `{greeting}
+    en: { subject: "Options for {property_short}{ref_subject}", body: `{greeting}
 
-I'm sorry for your loss. I'm reaching out about the property at {property}, which public records still show {in_name}.
+I'm sorry for your loss, and I hope you and your family are doing as well as can be at this time. I'm reaching out because I would be glad to help with the property at {property}, which public records still show {in_name}, in whatever way makes things easier for the family.
 
 Some families would rather receive steady monthly payments than a single lump sum, especially when a property has been part of a loved one's income. {company} buys properties on flexible terms: part of the price at closing and the rest in monthly payments to the estate or heirs, secured by the property, at an agreed interest rate. That can mean:
 
@@ -108,9 +111,9 @@ ${NOT_YOU.en}
 Reply to this email or call me at {phone}.
 
 ${SIGN.en}` },
-    es: { subject: "Opciones para {property_short}", body: `{greeting}
+    es: { subject: "Opciones para {property_short}{ref_subject}", body: `{greeting}
 
-Lamento mucho su pérdida. Le escribo sobre la propiedad en {property}, que según los registros públicos todavía está {in_name}.
+Lamento mucho su pérdida, y espero que usted y su familia estén lo mejor posible en este momento. Le escribo porque con gusto le ayudaría con la propiedad en {property}, que según los registros públicos todavía está {in_name}, de la manera que le facilite las cosas a la familia.
 
 Algunas familias prefieren recibir pagos mensuales fijos en lugar de una sola suma, sobre todo cuando la propiedad era parte de los ingresos de su ser querido. {company} compra propiedades con términos flexibles: una parte del precio al cierre y el resto en pagos mensuales a la herencia o a los herederos, garantizados con la propiedad, a una tasa de interés acordada. Eso puede significar:
 
@@ -129,7 +132,7 @@ ${SIGN.es}` },
   },
 };
 
-/** Fill a template. v: {recipient, lateOwner, property, propertyShort, myName, company, phone, mailAddress} */
+/** Fill a template. v: {recipient, lateOwner, property, propertyShort, myName, company, phone, mailAddress, ref} */
 export function renderOwnerEmail(key, lang, v) {
   const t = OWNER_TEMPLATES[key]; if (!t) return null;
   const L = lang === "es" ? "es" : "en", T = t[L];
@@ -139,7 +142,8 @@ export function renderOwnerEmail(key, lang, v) {
     : late ? (L === "es" ? `A la familia de ${late}:` : `To the family of ${late},`) : (L === "es" ? "Hola:" : "Hello,");
   const in_name = late ? (L === "es" ? `a nombre de ${late}` : `in the name of ${late}`) : (L === "es" ? "a nombre de su ser querido" : "in your loved one's name");
   const f = { greeting, in_name, property: v.property || (L === "es" ? "su propiedad" : "your property"), property_short: v.propertyShort || v.property || (L === "es" ? "su propiedad" : "your property"),
-    my_name: v.myName || "Harvey Searcy", company: v.company || "House Lot & Land Sales Co. LLC", phone: v.phone || "214-702-1519", mail_address: v.mailAddress || "" };
+    my_name: v.myName || "Harvey Searcy", company: v.company || "House Lot & Land Sales Co. LLC", phone: v.phone || "214-702-1519", mail_address: v.mailAddress || "",
+    ref_line: v.ref ? (L === "es" ? `Referencia: ${v.ref}\n\n` : `Reference: ${v.ref}\n\n`) : "", ref_subject: v.ref ? ` (Ref ${v.ref})` : "" };
   const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => (k in f ? f[k] : m));
   return { subject: fill(T.subject), body: fill(T.body).replace(/\n—\n\n/, "\n—\n").replace(/\n{3,}/g, "\n\n") };
 }
