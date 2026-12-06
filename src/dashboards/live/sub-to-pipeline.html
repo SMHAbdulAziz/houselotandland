@@ -335,7 +335,7 @@ window.DealAdvisor = (function(){
   async function saveAppraised(mcp, hubPid, value, source){
     const v = Number(String(value ?? "").replace(/[$,\s]/g, ""));
     if(!mcp || !hubPid || !(v > 0)) return false;
-    await mcp.callTool(CF, "d1_database_query", {database_id:DB_ID, params:[String(v), String(fmv(v)), String(source || "BatchData"), new Date().toISOString(), hubPid],
+    await mcp.callTool(CF, "d1_database_query", {account_id:"b546a5d4a61b012d3cff5074f03760b0", database_id:DB_ID, params:[String(v), String(fmv(v)), String(source || "BatchData"), new Date().toISOString(), hubPid],
       sql:"UPDATE properties SET data = json_set(COALESCE(data, '{}'), '$.appraisedValue', CAST(? AS REAL), '$.fmv', CAST(? AS REAL), '$.appraisedSource', ?), updated_at = ? WHERE id = ?"});
     return true;
   }
@@ -529,7 +529,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       const a = Array.isArray(p) ? p : (p && (p.result || p.results)) || []; if(Array.isArray(a) && a[0] && Array.isArray(a[0].results)) return a[0].results;
       return Array.isArray(a) ? a.filter(x => x && typeof x === "object" && !("success" in x && "meta" in x)) : []; };
     async function d1(sql, params){ const m = await getMcp(); if(!m) throw new Error("The back office connection isn't available in this view.");
-      return rowsOf(await m.callTool(CF, "d1_database_query", {database_id:DB_ID, sql, params:(params || []).map(v => v == null ? "" : String(v))})); }
+      return rowsOf(await m.callTool(CF, "d1_database_query", {account_id:"b546a5d4a61b012d3cff5074f03760b0", database_id:DB_ID, sql, params:(params || []).map(v => v == null ? "" : String(v))})); }
     const db = () => cfg.getDb && cfg.getDb();
 
     /* ----- conversation storage ----- */
@@ -949,7 +949,7 @@ function hubSyncStart(cfg){
   const rowsOf = r => { let p = r && r.payload; if(typeof p==="string"){ try{ p = JSON.parse(p); }catch(_){ return []; } }
     const a = Array.isArray(p) ? p : (p && (p.result || p.results)) || []; if(Array.isArray(a) && a[0] && Array.isArray(a[0].results)) return a[0].results;
     return Array.isArray(a) ? a.filter(x => x && typeof x==="object" && !("success" in x && "meta" in x)) : []; };
-  const d1Raw = (sql, params) => S.mcp.callTool(CF, "d1_database_query", {database_id:DB_ID, sql, params:(params||[]).map(s)});
+  const d1Raw = (sql, params) => S.mcp.callTool(CF, "d1_database_query", {account_id:"b546a5d4a61b012d3cff5074f03760b0", database_id:DB_ID, sql, params:(params||[]).map(s)});
   const d1 = async (sql, params) => rowsOf(await d1Raw(sql, params));
   const sigOf = h => JSON.stringify([h.stage, h.next_touch||"", n(h.asking), hubStateOf(h), h.county||"", h.prop_type||"", n(h.units), n(h.beds), n(h.baths), n(h.sqft), h.cname||"", h.phone||"", String(h.email||"").toLowerCase()]);
   const setMap = (id, m) => { S.map[id] = m; return cfg.db.collection("hubmap").doc(id).set(m).catch(()=>{}); };
