@@ -13,9 +13,9 @@ window.DealAdvisor = (function(){
   const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land drafts and docs belong in this account
   // A private file in houselotandland@gmail.com's Drive (Dec 6, 2026). Before making a doc, the Advisor reads it through
   // "Google Drive": only that account owns it, so a read that fails or shows another owner means claude.ai picked the wrong Drive.
-  // Harvey's handwritten signature (from his Dec 6, 2026 Chaney letter). docHtml puts it right under "Respectfully,"
+  // Harvey's signature: "HLLS signature.jpg" in houselotandland@gmail.com's Drive (1065x595), shown at 25% as he asked (Dec 6, 2026). docHtml puts it right under "Respectfully,"
   // with no space above or below, then his name and title, as in that letter. Private: never put it on a public page.
-  const SIGNATURE_IMG = {w:150, h:73, src:"__HLL_SIGNATURE__"};
+  const SIGNATURE_IMG = {w:266, h:149, src:"__HLL_SIGNATURE__"};
   const ACCOUNT_CHECK_FILE = "19p8iNoFHuw6F3c7waS565oEd6WXd8tEV";
   // Harvey's company contact block and signature: every letter and email uses these, never placeholders.
   const LETTERHEAD = ["House Lot & Land Sales Co. LLC", "400 N. Ervay St #130131", "Dallas, TX 75313", "214-702-1519 | houselotandland@gmail.com"];
