@@ -9,6 +9,10 @@
 window.DealAdvisor = (function(){
   "use strict";
   const DB_ID = "41cd2c24-fb52-41ae-95b9-748ee75b2d31", CF = "Cloudflare Developer Platform";
+  const GMAIL = "Gmail", GDRIVE = "Google Drive", GDOCS = "Google Docs";
+  // Harvey's company contact block and signature: every letter and email uses these, never placeholders.
+  const LETTERHEAD = ["House Lot & Land Sales Co. LLC", "400 N. Ervay St #130131", "Dallas, TX 75313", "214-702-1519 | houselotandland@gmail.com"];
+  const SIGNATURE = ["Respectfully,", "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"];
   const MODEL = "claude-opus-5-5";
   const TRACKS = {
     wholesale: {label:"Wholesale (Deal Desk)", stages:["Lead","Analyzing","Offer sent","Under contract","Marketing","Assigned","Closed","Dead"]},
@@ -47,17 +51,26 @@ HOW TO ANSWER
 - Compare data sources: public records/BatchData vs. what a seller, agent or investor claims vs. photos/documents. Point out every mismatch (beds, baths, square feet, owner name, liens, listing status, price) and what it might mean (unpermitted addition, outdated records, wrong owner, middleman).
 - When images are attached, say briefly what you see that matters (condition, repairs, rooms, roof, foundation clues, the text in a screenshot), because later turns will not include the images again.
 - Reference code: every deal has one (shown as REFERENCE CODE with the deal, like HL-SMEGG). Every email, letter or text you draft about this property must carry it exactly as given: in an email subject as "(Ref HL-XXXXX)" after the property address and again on its own line above the signature as "Reference: HL-XXXXX"; in a text as "Ref HL-XXXXX". Spanish: "(Ref HL-XXXXX)" and "Referencia: HL-XXXXX". Never make up or change a code.
+- Company contact block (use it exactly at the top of every letter; never write placeholders like [Your street address], [Phone] or [Email]):
+${LETTERHEAD.join("\n")}
+- Sign every email and letter with these lines (the "Reference: HL-XXXXX" line goes just above them):
+${SIGNATURE.join("\n")}
+  Use brackets only for something truly unknown about the other party (for example a recipient's name), and say what is missing.
 - Never invent facts or comps. If you are estimating, say so. If information is missing, say what is missing and how to get it.
 - Today is ${today()}.
 
 PROPOSING CHANGES
 If the deal record should change (corrected property facts, numbers, notes, stage, next follow-up date, or adding the property to another track), end your reply with ONE fenced block exactly like this, and only include what should change:
 \`\`\`hll-actions
-{"updates": {"<field>": <value>}, "note": "<one or two lines to add to the deal notes>", "stage": "<stage>", "nextTouch": "YYYY-MM-DD", "addTrack": "<track>", "why": "<one short sentence>"}
+{"updates": {"<field>": <value>}, "note": "<one or two lines to add to the deal notes>", "stage": "<stage>", "nextTouch": "YYYY-MM-DD", "addTrack": "<track>", "email": {"to": ["name@example.com"], "subject": "...", "body": "..."}, "doc": {"title": "...", "body": "..."}, "docEdit": {"docId": "...", "replace": [{"find": "...", "with": "..."}], "append": "..."}, "why": "<one short sentence>"}
 \`\`\`
 - "updates" keys must come from this list (use numbers for numeric fields): ${cfg.fields.map(f => f.key + (f.type === "number" ? " (number)" : f.type === "date" ? " (YYYY-MM-DD)" : f.options ? " (one of: " + f.options.join(" | ") + ")" : "")).join(", ")}.
 - "stage" must be one of: ${(cfg.stages || []).join(" | ")}.
 - "addTrack" may be "wholesale", "subto" or "creative" (not this dashboard's own track, "${cfg.track}"); it adds the property to that track in the back office so it appears on that dashboard too.
+- "email" saves a draft in Harvey's Gmail (it is never sent; he sends it himself). "to" holds plain email addresses (leave it empty if unknown); "body" is plain text, no Markdown, with the reference line and signature. Use it whenever he asks you to draft, write or prepare an email; show the email in your reply too. For several emails use "emails": [ {...}, {...} ].
+- "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; "body" is the full document as plain text, blank line between paragraphs, "• " for bullets, and **bold** allowed. Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
+- "docEdit" changes a Google Doc you created earlier in this conversation (its id appears in the "(I applied these changes: ...)" note): "replace" swaps exact text, "append" adds text at the end. Use it when he asks to change that document.
+- You CAN draft Gmail emails and create or edit Google Docs this way; never tell Harvey you can't.
 - Harvey reviews each change and clicks Apply; nothing changes until he does. Do not mention the block in your prose beyond "I've proposed updates below." Leave the block out when nothing should change.`;
 
   /* ---------- tiny Markdown renderer (escaped first) ---------- */
@@ -235,9 +248,20 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       if(a.nextTouch && /^\d{4}-\d{2}-\d{2}$/.test(a.nextTouch) && cfg.nextKey) items.push({kind:"next", v:a.nextTouch, label:`Next follow-up → ${a.nextTouch}`});
       if(a.note && cfg.notesKey) items.push({kind:"note", v:String(a.note).slice(0, 1500), label:`Add to notes: “${String(a.note).slice(0, 300)}${String(a.note).length > 300 ? "…" : ""}”`});
       if(a.addTrack && TRACKS[a.addTrack] && a.addTrack !== cfg.track) items.push({kind:"track", v:a.addTrack, label:`Add this property to the ${TRACKS[a.addTrack].label.split(" (")[0]} track (back office and that dashboard)`});
+      const emails = (Array.isArray(a.emails) ? a.emails : a.email ? [a.email] : []).filter(m => m && typeof m === "object" && (m.subject || m.body));
+      emails.forEach(m => { const to = [].concat(m.to || []).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x)));
+        items.push({kind:"email", v:{to, subject:String(m.subject || ""), body:String(m.body || "")}, label:`Save a Gmail draft${to.length ? " to " + to.join(", ") : ""}: “${String(m.subject || "(no subject)").slice(0, 140)}” (not sent)`}); });
+      const docs = (Array.isArray(a.docs) ? a.docs : a.doc ? [a.doc] : []).filter(d => d && typeof d === "object" && d.body);
+      docs.forEach(d => items.push({kind:"doc", v:{title:String(d.title || (rec ? rec.title : "Document")).slice(0, 200), body:String(d.body)}, label:`Create a Google Doc: “${String(d.title || "Document").slice(0, 140)}”`}));
+      const de = a.docEdit && typeof a.docEdit === "object" ? a.docEdit : null;
+      if(de && /^[A-Za-z0-9_-]{20,}$/.test(String(de.docId || "")) && ((Array.isArray(de.replace) && de.replace.length) || de.append)){
+        const reps = (Array.isArray(de.replace) ? de.replace : []).filter(r => r && r.find);
+        items.push({kind:"docEdit", v:{docId:String(de.docId), replace:reps.map(r => ({find:String(r.find), with:String(r.with ?? "")})), append:de.append ? String(de.append) : ""},
+          label:`Edit the Google Doc: ${reps.length ? reps.length + " change" + (reps.length > 1 ? "s" : "") : ""}${reps.length && de.append ? " and " : ""}${de.append ? "add text at the end" : ""}`}); }
       if(!items.length) return "";
       t._items = items;
-      if(t.applied) return `<div class="da-act"><h5>Proposed changes</h5><p class="da-done">✓ ${esc(t.applied)}</p></div>`;
+      const links = (t.links || []).filter(l => /^https:\/\//.test(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join(" · ");
+      if(t.applied) return `<div class="da-act"><h5>Proposed changes</h5><p class="da-done">✓ ${esc(t.applied)}</p>${links ? `<p class="da-done">${links}</p>` : ""}</div>`;
       return `<div class="da-act" data-idx="${idx}"><h5>Proposed changes</h5>${a.why ? `<p class="da-why">${esc(a.why)}</p>` : ""}
         ${items.map((it, j) => `<label><input type="checkbox" data-j="${j}" checked> <span>${esc(it.label)}</span></label>`).join("")}
         <div class="da-row"><button type="button" class="da-btn pri da-apply">Apply selected</button><button type="button" class="da-btn da-skip">Dismiss</button><span class="da-err"></span></div></div>`;
@@ -444,7 +468,9 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       const rec = cfg.current(); const errEl = card.querySelector(".da-err");
       if(!rec || rec.id !== S.recId){ errEl.textContent = "Open this deal again first."; return; }
       let picked = (t._items || []).filter((_, j) => { const cb = card.querySelector(`input[data-j="${j}"]`); return cb && cb.checked; });
-      if(t.partDone) picked = picked.filter(it => it.kind === "track"); // field changes and the note already went in on an earlier click: never add them twice
+      if(t.partDone) picked = picked.filter(it => !["u", "stage", "next", "note"].includes(it.kind)); // field changes and the note already went in on an earlier click: never add them twice
+      const extKey = it => it.kind + ":" + JSON.stringify(it.v).slice(0, 400);
+      picked = picked.filter(it => !["email", "doc", "docEdit"].includes(it.kind) || !(t.extDone || []).includes(extKey(it)));
       if(!picked.length){ errEl.textContent = "Tick at least one change."; return; }
       const patch = {}, done = [];
       for(const it of picked){
@@ -464,12 +490,52 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         if(Object.keys(patch).length){ await cfg.apply(rec.id, patch); t.partDone = done.slice(); saveThread(); }
         if(apv != null){ try{ const ids = cfg.hubIds ? await cfg.hubIds(rec.id) : null; if(ids && ids.hubPid) await saveAppraised(await getMcp(), ids.hubPid, apv, "From the Deal Advisor"); }catch(_){} }
         if(track){ await addTrack(rec, track.v); done.push(`added to ${TRACKS[track.v].label.split(" (")[0]}`); }
-        if(t.partDone && !done.length) done.push(...t.partDone); else if(t.partDone && picked.every(it => it.kind === "track")) done.unshift(...t.partDone);
+        for(const it of picked.filter(x => ["email", "doc", "docEdit"].includes(x.kind))){
+          const r = await runExternal(it);
+          t.extDone = [...(t.extDone || []), extKey(it)]; t.links = [...(t.links || []), ...(r.url ? [{label:r.label, url:r.url}] : [])];
+          done.push(r.done); saveThread();
+        }
+        if(t.partDone && !done.length) done.push(...t.partDone); else if(t.partDone && picked.every(it => !["u", "stage", "next", "note"].includes(it.kind))) done.unshift(...t.partDone);
         t.applied = "Applied: " + done.join(", ");
         S.turns.push({role:"user", content:`(I applied these changes: ${done.join("; ")}.)`, hidden:true, at:new Date().toISOString()});
         saveThread(); render(); toast("Deal updated");
       }catch(err){ errEl.textContent = (t.partDone ? `Saved: ${t.partDone.join(", ")}. Still to do: ` : "") + ((err && err.message) || "Couldn't apply. Try again."); card.querySelectorAll("button").forEach(b => b.disabled = false); }
     });
+    const payloadOf = r => { let p = r && (r.payload ?? r); if(typeof p === "string"){ try{ p = JSON.parse(p); }catch(_){ } } return p || {}; };
+    function docHtml(text){
+      const blocks = String(text).replace(/\r/g, "").split(/\n{2,}/).map(b => b.trim()).filter(Boolean);
+      const html = blocks.map(b => {
+        const lines = b.split("\n");
+        if(lines.every(l => /^(•|-|\*)\s+/.test(l))) return "<ul>" + lines.map(l => `<li>${inline(esc(l.replace(/^(•|-|\*)\s+/, "")))}</li>`).join("") + "</ul>";
+        if(lines.every(l => /^\d+[.)]\s+/.test(l))) return "<ol>" + lines.map(l => `<li>${inline(esc(l.replace(/^\d+[.)]\s+/, "")))}</li>`).join("") + "</ol>";
+        return "<p>" + lines.map(l => inline(esc(l))).join("<br>") + "</p>";
+      }).join("\n");
+      return `<html><body style="font-family:'Times New Roman';font-size:12pt">${html}</body></html>`;
+    }
+    async function runExternal(it){
+      const m = await getMcp(); if(!m) throw new Error("Your Google connections aren't available in this view. Open the dashboard in claude.ai.");
+      const why = (err, app) => { const c = err && err.code; if(c === "server_not_connected" || c === "not_connected") return new Error(`Connect ${app} in claude.ai (Settings, Connectors), then apply again.`);
+        if(c === "not_granted" || c === "capability_disabled") return new Error(`This dashboard isn't allowed to use ${app} yet. Allow it in the dashboard's Permissions, then apply again.`);
+        return new Error(`${app} didn't confirm: ${String((err && err.message) || "try again").slice(0, 200)}`); };
+      if(it.kind === "email"){
+        let r; try{ r = await m.callTool(GMAIL, "create_draft", {...(it.v.to.length ? {to:it.v.to} : {}), subject:it.v.subject, body:it.v.body, includeSignature:false}); }catch(e){ throw why(e, "Gmail"); }
+        const p = payloadOf(r), url = p.viewUrl || (p.draft && p.draft.viewUrl) || "https://mail.google.com/mail/#drafts";
+        return {done:`Gmail draft saved: “${it.v.subject.slice(0, 80)}”`, label:"Open the draft", url};
+      }
+      if(it.kind === "doc"){
+        let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"text/html", textContent:docHtml(it.v.body)}); }catch(e){ throw why(e, "Google Drive"); }
+        const p = payloadOf(r), id = p.id || (p.file && p.file.id) || "";
+        const url = id ? `https://docs.google.com/document/d/${id}/edit` : (p.viewUrl || "");
+        return {done:`Google Doc created: “${it.v.title.slice(0, 80)}” (doc id ${id || "unknown"})`, label:"Open the doc", url};
+      }
+      if(it.kind === "docEdit"){
+        const requests = it.v.replace.map(x => ({replaceAllText:{containsText:{text:x.find, matchCase:true}, replaceText:x.with}}));
+        if(it.v.append) requests.push({insertText:{text:"\n" + it.v.append, endOfSegmentLocation:{}}});
+        try{ await m.callTool(GDOCS, "update_doc", {documentId:it.v.docId, requests}); }catch(e){ throw why(e, "Google Docs"); }
+        return {done:`Google Doc ${it.v.docId} updated`, label:"Open the doc", url:`https://docs.google.com/document/d/${it.v.docId}/edit`};
+      }
+      return {done:""};
+    }
     async function addTrack(rec, track){
       const ids = cfg.hubIds ? await cfg.hubIds(rec.id) : null;
       if(!ids || !ids.hubPid) throw new Error("This deal isn't linked to the back office yet. Tap “Sync back office”, then apply again.");
