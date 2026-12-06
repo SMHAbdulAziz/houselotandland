@@ -320,6 +320,9 @@ window.DealAdvisor = (function(){
   const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land drafts and docs belong in this account
   // A private file in houselotandland@gmail.com's Drive (Dec 6, 2026). Before making a doc, the Advisor reads it through
   // "Google Drive": only that account owns it, so a read that fails or shows another owner means claude.ai picked the wrong Drive.
+  // Harvey's handwritten signature (from his Dec 6, 2026 Chaney letter). docHtml puts it right under "Respectfully,"
+  // with no space above or below, then his name and title, as in that letter. Private: never put it on a public page.
+  const SIGNATURE_IMG = {w:150, h:73, src:"__HLL_SIGNATURE__"};
   const ACCOUNT_CHECK_FILE = "19p8iNoFHuw6F3c7waS565oEd6WXd8tEV";
   // Harvey's company contact block and signature: every letter and email uses these, never placeholders.
   const LETTERHEAD = ["House Lot & Land Sales Co. LLC", "400 N. Ervay St #130131", "Dallas, TX 75313", "214-702-1519 | houselotandland@gmail.com"];
@@ -380,7 +383,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
 - "stage" must be one of: ${(cfg.stages || []).join(" | ")}.
 - "addTrack" may be "wholesale", "subto" or "creative" (not this dashboard's own track, "${cfg.track}"); it adds the property to that track in the back office so it appears on that dashboard too.
 - "email" saves a draft in Harvey's Gmail (it is never sent; he sends it himself). "to" holds plain email addresses (leave it empty if unknown); "body" is plain text, no Markdown, with the reference line and signature. Use it whenever he asks you to draft, write or prepare an email; show the email in your reply too. For several emails use "emails": [ {...}, {...} ].
-- "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; "body" is the full document as plain text: exactly one blank line between paragraphs (and between the letterhead, date, recipient address, Re: line, greeting, each body paragraph, reference line and closing), no blank lines inside the letterhead or an address block, a list placed right after the line that introduces it, "• " or "1. " for list items, **bold** allowed (bold the company name and the Re: line in letters). The layout adds signing room after "Respectfully,". Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
+- "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; "body" is the full document as plain text: exactly one blank line between paragraphs (and between the letterhead, date, recipient address, Re: line, greeting, each body paragraph, reference line and closing), no blank lines inside the letterhead or an address block, a list placed right after the line that introduces it, "• " or "1. " for list items, **bold** allowed (bold the company name and the Re: line in letters). Write the closing exactly as "Respectfully," then, on the very next lines with no blank line, "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"; the layout puts Harvey's handwritten signature between "Respectfully," and his name. Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
 - To change a document you made earlier, send a new "doc" with the complete revised text and "(revised)" at the end of the title (his Google Docs connection is on another account, so docs are never edited in place); tell him the earlier version can be deleted. Do not use "docEdit".
 - You CAN draft Gmail emails and create or edit Google Docs this way; never tell Harvey you can't.
 - Harvey reviews each change and clicks Apply; nothing changes until he does. Do not mention the block in your prose beyond "I've proposed updates below." Leave the block out when nothing should change.`;
@@ -815,7 +818,9 @@ If the deal record should change (corrected property facts, numbers, notes, stag
     });
     const payloadOf = r => { let p = r && (r.payload ?? r); if(typeof p === "string"){ try{ p = JSON.parse(p); }catch(_){ } } return p || {}; };
     // Letter layout (Harvey's Dec 5, 2026 sample): one blank line between paragraphs, no extra space inside a paragraph,
-    // a list sits right under the line that introduces it, and room to sign after the closing.
+    // a list sits right under the line that introduces it, and Harvey's signature image right under the closing (Dec 6, 2026 Chaney letter).
+    // Closing line: the signature goes right under it, and the name and title follow with no blank line.
+    const CLOSING = /^(respectfully|sincerely|regards|best regards|thank you),?$/i;
     function docHtml(text){
       const P = (h, extra) => `<p style="margin:0;line-height:1.15${extra || ""}">${h}</p>`, GAP = P("&nbsp;");
       const blocks = String(text).replace(/\r/g, "").split(/\n{2,}/).map(b => b.trim()).filter(Boolean);
@@ -824,7 +829,8 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         const lines = b.split("\n").map(l => l.trimEnd());
         const isUl = lines.every(l => /^(•|-|\*)\s+/.test(l)), isOl = lines.every(l => /^\d+[.)]\s+/.test(l));
         const prevIntro = n > 0 && /:\s*$/.test(blocks[n - 1]);
-        if(n > 0 && !((isUl || isOl) && prevIntro)) out.push(GAP);
+        const prevClosing = n > 0 && CLOSING.test(blocks[n - 1].split("\n").pop().trim());
+        if(n > 0 && !((isUl || isOl) && prevIntro) && !prevClosing) out.push(GAP);
         if(isUl || isOl){
           const tag = isUl ? "ul" : "ol", re = isUl ? /^(•|-|\*)\s+/ : /^\d+[.)]\s+/;
           out.push(`<${tag} style="margin:0">` + lines.map(l => `<li style="margin:0">${inline(esc(l.replace(re, "")))}</li>`).join("") + `</${tag}>`);
@@ -832,8 +838,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         }
         lines.forEach(l => {
           out.push(P(inline(esc(l)) || "&nbsp;"));
-          if(/^(respectfully|sincerely|regards|best regards|thank you),?$/i.test(l.trim()) && lines.length === 1) out.push(GAP, GAP);
-          else if(/^(respectfully|sincerely|regards|best regards|thank you),?$/i.test(l.trim())) out.push(GAP, GAP, GAP);
+          if(CLOSING.test(l.trim())) out.push(P(`<img src="${SIGNATURE_IMG.src}" width="${SIGNATURE_IMG.w}" height="${SIGNATURE_IMG.h}" alt="Signature">`));
         });
       });
       return `<html><body style="font-family:'Times New Roman';font-size:12pt">${out.join("\n")}</body></html>`;

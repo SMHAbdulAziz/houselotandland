@@ -10,3 +10,7 @@ node_modules/
 Thumbs.db
 .wrangler/
 .dev.vars
+
+# Harvey's signature image and the filled pages made from it (repo is public)
+src/dashboards/private/
+src/dashboards/.publish/
