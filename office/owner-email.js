@@ -9,14 +9,134 @@ const SIGN = {
   en: "{ref_line}With sympathy,\n{my_name}, President\n{company}\nPhone: {phone}\n\n—\n{mail_address}\nIf you'd rather not hear from us, reply \"remove\" and we won't contact you again.",
   es: "{ref_line}Con nuestro más sentido pésame,\n{my_name}, Presidente\n{company}\nTeléfono: {phone}\n\n—\n{mail_address}\nSi prefiere que no le contactemos, responda \"no\" y no le escribiremos más.",
 };
+// Living owners: Harvey's excitement opener, "Respectfully," closing.
+const SIGN_OWNER = {
+  en: "{ref_line}Respectfully,\n{my_name}, President\n{company}\nPhone: {phone}\n\n—\n{mail_address}\nIf you'd rather not hear from us, reply \"remove\" and we won't contact you again.",
+  es: "{ref_line}Atentamente,\n{my_name}, Presidente\n{company}\nTeléfono: {phone}\n\n—\n{mail_address}\nSi prefiere que no le contactemos, responda \"no\" y no le escribiremos más.",
+};
+const NOT_OWNER = {
+  en: "There's no pressure and no obligation. If you're not the owner, or someone else handles the property, I'd be grateful if you could pass this along to them.",
+  es: "No hay presión ni compromiso. Si usted no es el dueño, o si otra persona se encarga de la propiedad, le agradecería que le hiciera llegar este mensaje.",
+};
 const NOT_YOU = {
   en: "There's no pressure and no obligation, and if the timing isn't right, I understand. If you're not the person handling the estate, I'd be grateful if you could pass this along to whoever is.",
   es: "No hay presión ni compromiso, y si no es el momento, lo entiendo. Si usted no es la persona que se encarga de la herencia, le agradecería que le hiciera llegar este mensaje a quien corresponda.",
 };
 
 export const OWNER_TEMPLATES = {
+  "wholesale:owner": {
+    track: "wholesale", kind: "owner", label: "Cash offer, as-is",
+    en: { subject: "{property_short}: a cash offer, as-is{ref_subject}", body: `{greeting}
+
+I'm genuinely excited to be writing to you about your property at {property}. {company} buys properties directly from owners, and yours is exactly the kind of property we'd love to own.
+
+If you've thought about selling, we can make you a cash offer and buy it as-is:
+
+- No repairs, cleaning, or clearing out
+- No agent commissions, and we pay our share of the closing costs
+- You choose the closing date
+- We close with a title company, so everything is handled properly
+
+${NOT_OWNER.en}
+
+If you'd like to talk, or would like a written cash offer, reply to this email or call me at {phone}. I look forward to hearing from you.
+
+${SIGN_OWNER.en}` },
+    es: { subject: "{property_short}: una oferta al contado, en su estado actual{ref_subject}", body: `{greeting}
+
+Me entusiasma mucho escribirle sobre su propiedad en {property}. {company} compra propiedades directamente a sus dueños, y la suya es justo el tipo de propiedad que nos encantaría tener.
+
+Si ha pensado en vender, podemos hacerle una oferta al contado y comprarla en su estado actual:
+
+- Sin reparaciones, limpieza ni sacar pertenencias
+- Sin comisiones de agentes, y pagamos nuestra parte de los gastos de cierre
+- Usted escoge la fecha de cierre
+- Cerramos con una compañía de títulos, para que todo se haga correctamente
+
+${NOT_OWNER.es}
+
+Si desea hablar o recibir una oferta al contado por escrito, responda a este correo o llámeme al {phone}. Espero saber de usted.
+
+${SIGN_OWNER.es}` },
+  },
+  "subto:owner": {
+    track: "subto", kind: "owner", label: "Take over the mortgage payments",
+    en: { subject: "Taking over the payments on {property_short}{ref_subject}", body: `{greeting}
+
+I'm excited to be reaching out about your home at {property}, and about the possibility of working with you on it.
+
+If the monthly payments, a move, or a sale that hasn't come together has you looking for a way out, {company} may be able to buy the home and take over your existing mortgage payments, keeping the loan current from closing on. Depending on the situation, we can also:
+
+- Bring past-due payments current
+- Buy the home as-is, with no repairs, showings or commissions
+- Close on your timeline
+
+The existing loan would stay in place, so before anything is signed we'd walk you through exactly how that works, in writing, with a title company handling the closing. Every situation depends on the loan; if you tell me a little about yours, I'll tell you plainly whether this is a fit.
+
+${NOT_OWNER.en}
+
+Reply to this email or call me at {phone}. I look forward to hearing from you.
+
+${SIGN_OWNER.en}` },
+    es: { subject: "Hacernos cargo de los pagos de {property_short}{ref_subject}", body: `{greeting}
+
+Me entusiasma escribirle sobre su casa en {property} y sobre la posibilidad de trabajar con usted.
+
+Si los pagos mensuales, una mudanza o una venta que no se ha dado le tienen buscando una salida, {company} quizás pueda comprar la casa y hacerse cargo de los pagos de su hipoteca actual, manteniendo el préstamo al día desde el cierre. Según la situación, también podemos:
+
+- Poner al día los pagos atrasados
+- Comprar la casa en su estado actual, sin reparaciones, visitas ni comisiones
+- Cerrar cuando a usted le convenga
+
+El préstamo existente se mantendría, así que antes de firmar cualquier cosa le explicaríamos exactamente cómo funciona, por escrito, con una compañía de títulos a cargo del cierre. Cada caso depende del préstamo; si me cuenta un poco del suyo, le diré con franqueza si esto le conviene.
+
+${NOT_OWNER.es}
+
+Responda a este correo o llámeme al {phone}. Espero saber de usted.
+
+${SIGN_OWNER.es}` },
+  },
+  "creative:owner": {
+    track: "creative", kind: "owner", label: "Monthly payments to you (seller financing)",
+    en: { subject: "Options for {property_short}{ref_subject}", body: `{greeting}
+
+I'm genuinely excited about {property} and the possibility of working together on it. {company} buys income properties and businesses that come with their real estate, and yours stood out to us.
+
+We're not limited to an all-cash offer. Many owners prefer steady monthly payments to a single lump sum: part of the price at closing and the rest paid to you each month, secured by the property, at an agreed interest rate. That can mean:
+
+- An agreed price, often higher than a quick cash sale, paid over time
+- Reliable monthly income for you
+- We take over the day-to-day running of the property
+- A closing date and timeline that fit your plans
+
+How the payments are taxed depends on your situation, so please check with your tax adviser. We can also make an all-cash offer if that's simpler.
+
+${NOT_OWNER.en}
+
+Reply to this email or call me at {phone}. I look forward to hearing from you.
+
+${SIGN_OWNER.en}` },
+    es: { subject: "Opciones para {property_short}{ref_subject}", body: `{greeting}
+
+Me entusiasma mucho {property} y la posibilidad de trabajar juntos. {company} compra propiedades que generan ingresos y negocios que incluyen su inmueble, y la suya nos llamó la atención.
+
+No nos limitamos a una oferta al contado. Muchos dueños prefieren recibir pagos mensuales fijos en lugar de una sola suma: una parte del precio al cierre y el resto pagado cada mes, garantizado con la propiedad, a una tasa de interés acordada. Eso puede significar:
+
+- Un precio acordado, a menudo más alto que una venta rápida al contado, pagado a plazos
+- Ingresos mensuales confiables para usted
+- Nos encargamos del manejo diario de la propiedad
+- Una fecha de cierre y unos plazos que se ajusten a sus planes
+
+Los impuestos sobre los pagos dependen de su situación, así que consulte con su asesor de impuestos. También podemos hacer una oferta al contado si eso es más sencillo.
+
+${NOT_OWNER.es}
+
+Responda a este correo o llámeme al {phone}. Espero saber de usted.
+
+${SIGN_OWNER.es}` },
+  },
   "wholesale:deceased": {
-    track: "wholesale", label: "Owner has passed away: cash offer, as-is",
+    track: "wholesale", kind: "deceased", label: "Owner has passed away: cash offer, as-is",
     en: { subject: "About {property_short}{ref_subject}", body: `{greeting}
 
 I'm sorry for your loss, and I hope you and your family are doing as well as can be at this time. I'm reaching out because I would be glad to help with the property at {property}, which public records still show {in_name}, in whatever way makes things easier for the family.
@@ -51,7 +171,7 @@ Si desea hablar o recibir una oferta al contado por escrito, responda a este cor
 ${SIGN.es}` },
   },
   "subto:deceased": {
-    track: "subto", label: "Owner has passed away: take over the mortgage payments",
+    track: "subto", kind: "deceased", label: "Owner has passed away: take over the mortgage payments",
     en: { subject: "The mortgage on {property_short}{ref_subject}", body: `{greeting}
 
 I'm sorry for your loss, and I hope you and your family are doing as well as can be at this time. I'm reaching out because I would be glad to help with the property at {property}, which public records still show {in_name}, in whatever way makes things easier for the family.
@@ -92,7 +212,7 @@ Responda a este correo o llámeme al {phone}.
 ${SIGN.es}` },
   },
   "creative:deceased": {
-    track: "creative", label: "Owner has passed away: monthly payments to the estate (seller financing)",
+    track: "creative", kind: "deceased", label: "Owner has passed away: monthly payments to the estate (seller financing)",
     en: { subject: "Options for {property_short}{ref_subject}", body: `{greeting}
 
 I'm sorry for your loss, and I hope you and your family are doing as well as can be at this time. I'm reaching out because I would be glad to help with the property at {property}, which public records still show {in_name}, in whatever way makes things easier for the family.
@@ -138,7 +258,9 @@ export function renderOwnerEmail(key, lang, v) {
   const L = lang === "es" ? "es" : "en", T = t[L];
   const first = String(v.recipient || "").trim().split(/\s+/)[0] || "";
   const late = String(v.lateOwner || "").trim();
-  const greeting = first ? (L === "es" ? `Hola ${first}:` : `Hi ${first},`)
+  const company = /\b(LLC|L\.L\.C|INC|CORP|CO|COMPANY|LP|LLP|LTD|TRUST|PARTNERS|HOLDINGS|PROPERTIES|GROUP|ESTATE)\b\.?/i.test(String(v.recipient || ""));
+  const greeting = company ? (L === "es" ? `A los encargados de ${String(v.recipient).trim()}:` : `To the managers of ${String(v.recipient).trim()},`)
+    : first ? (L === "es" ? `Hola ${first}:` : `Hi ${first},`)
     : late ? (L === "es" ? `A la familia de ${late}:` : `To the family of ${late},`) : (L === "es" ? "Hola:" : "Hello,");
   const in_name = late ? (L === "es" ? `a nombre de ${late}` : `in the name of ${late}`) : (L === "es" ? "a nombre de su ser querido" : "in your loved one's name");
   const f = { greeting, in_name, property: v.property || (L === "es" ? "su propiedad" : "your property"), property_short: v.propertyShort || v.property || (L === "es" ? "su propiedad" : "your property"),

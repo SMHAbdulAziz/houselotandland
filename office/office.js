@@ -518,24 +518,27 @@ let mailAddress = null;
 const propLine = (p) => [p.address || p.name, p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 function ownerEmailSection(p, ds, contacts) {
   const tracks = ds.map((d) => d.track);
-  const first = Object.entries(OWNER_TEMPLATES).find(([, t]) => tracks.includes(t.track));
   const withEmail = contacts.filter((c) => c.email);
+  const estate = contacts.some((c) => /heir|executor|spouse/.test(c.role || ""));
+  const kind = estate ? "deceased" : "owner";
+  const first = Object.entries(OWNER_TEMPLATES).find(([, t]) => tracks.includes(t.track) && t.kind === kind) || Object.entries(OWNER_TEMPLATES).find(([, t]) => t.kind === kind);
   const heir = contacts.find((c) => /heir|executor|spouse/.test(c.role || "")) || withEmail[0] || null;
   const owner = contacts.find((c) => (c.role || "owner") === "owner" && c !== heir) || null;
+  const living = contacts.find((c) => (c.role || "owner") === "owner" && c.email) || contacts.find((c) => (c.role || "owner") === "owner") || null;
   const blocked = contacts.length && contacts.every((c) => c.opt_out);
   return `<section class="card" id="oeCard"><div class="head"><h3>Email the owner or family</h3><span class="hint">Opens a draft in Gmail; nothing sends until you press Send</span></div>
     ${blocked ? `<p class="hint"><span class="pill bad">Do not contact</span> Every contact on this property opted out, so drafts are turned off.</p>` : `
     <form id="oeForm" class="grid">
-      <label class="wide">Template<select name="tpl">${Object.entries(OWNER_TEMPLATES).map(([k, t]) => `<option value="${k}" ${first && first[0] === k ? "selected" : ""}>${esc(TRACKS[t.track].label)}: ${esc(t.label)}</option>`).join("")}</select></label>
+      <label class="wide">Template<select name="tpl">${["owner", "deceased"].map((g) => `<optgroup label="${g === "owner" ? "Owner (living)" : "Owner has passed away (to the family)"}">${Object.entries(OWNER_TEMPLATES).filter(([, t]) => t.kind === g).map(([k, t]) => `<option value="${k}" ${first && first[0] === k ? "selected" : ""}>${esc(TRACKS[t.track].label)}: ${esc(t.label.replace(/^Owner has passed away: /, ""))}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <label>Language<select name="lang"><option value="en">English</option><option value="es" ${heir && heir.lang === "es" ? "selected" : ""}>Spanish</option></select></label>
-      <label>Send to (email)<input name="to" type="email" list="oeEmails" value="${esc(heir ? heir.email || "" : "")}"><datalist id="oeEmails">${withEmail.map((c) => `<option value="${esc(c.email)}">${esc(c.name || "")}</option>`).join("")}</datalist></label>
-      <label>Recipient's name<input name="recipient" value="${esc(heir && heir !== owner && /heir|executor|spouse/.test(heir.role || "") ? heir.name || "" : "")}" placeholder="Blank: “To the family of …”"></label>
-      <label>Late owner's name<input name="late" value="${esc(owner ? owner.name || "" : (!heir || !/heir|executor|spouse/.test(heir.role || "") ? (heir && heir.name) || "" : ""))}" placeholder="As on the county records"></label>
+      <label>Send to (email)<input name="to" type="email" list="oeEmails" value="${esc(estate ? (heir ? heir.email || "" : "") : (living && living.email) || (withEmail[0] || {}).email || "")}"><datalist id="oeEmails">${withEmail.map((c) => `<option value="${esc(c.email)}">${esc(c.name || "")}</option>`).join("")}</datalist></label>
+      <label>Recipient's name<input name="recipient" value="${esc(estate ? (heir && heir !== owner && /heir|executor|spouse/.test(heir.role || "") ? heir.name || "" : "") : (living && living.name) || "")}" placeholder="Blank: “To the family of …” / “Hello,”"></label>
+      <label id="oeLateWrap">Late owner's name<input name="late" value="${esc(owner ? owner.name || "" : (!heir || !/heir|executor|spouse/.test(heir.role || "") ? (heir && heir.name) || "" : ""))}" placeholder="As on the county records"></label>
       <label class="wide">Subject<input name="subject"></label>
       <label class="wide">Message<textarea name="body" rows="16" style="font-family:inherit"></textarea></label>
       <label class="wide" id="oeAddrWrap" hidden>Your mailing address (required at the bottom of marketing emails; saved for next time)<input name="mail" placeholder="1030 Oxbow Lane, Dallas, TX 75241"></label>
       <div class="wide acts"><button class="btn gold" type="button" id="oeGmail">Open draft in Gmail</button><button class="btn" type="button" id="oeCopy">Copy text</button><span class="hint" id="oeMsg"></span></div>
-      <div class="wide" style="border-top:1px solid var(--line, #e3e8ef);padding-top:10px;margin-top:4px">
+      <div class="wide" id="oeTextWrap" style="border-top:1px solid var(--line, #e3e8ef);padding-top:10px;margin-top:4px">
         <div class="acts"><b>Or text the matching short version</b><span class="hint">Only to contacts with text consent on file; sends from the business phone inside texting hours</span></div>
         ${(() => { const ok = contacts.filter((c) => c.phone && c.consent && !c.opt_out && !c.litigator);
           return ok.length ? `<div class="acts" style="margin-top:8px"><select id="oeTextTo" style="width:auto">${ok.map((c) => `<option value="${esc(c.id)}">${esc((c.name || "Contact") + " · " + c.phone)}</option>`).join("")}</select>
@@ -553,6 +556,8 @@ async function wireOwnerEmail(p, ds, contacts) {
     const tk = (OWNER_TEMPLATES[v.tpl] || {}).track, ref = ((ds.find((x) => x.track === tk && x.ref) || ds.find((x) => x.track === "wholesale" && x.ref) || ds.find((x) => x.ref)) || {}).ref || "";
     const r = renderOwnerEmail(v.tpl, v.lang, { recipient: v.recipient, lateOwner: v.late, property: propLine(p), propertyShort: p.address || p.name || "", mailAddress: mailAddress || v.mail || "", ref });
     f.subject.value = r.subject; f.body.value = r.body;
+    const dead = (OWNER_TEMPLATES[v.tpl] || {}).kind === "deceased";
+    $("oeLateWrap").hidden = !dead; if ($("oeTextWrap")) $("oeTextWrap").hidden = !dead; // phone texts exist only for the estate letters
   };
   fill();
   ["tpl", "lang", "recipient", "late", "mail"].forEach((k) => f[k].addEventListener("change", fill));
