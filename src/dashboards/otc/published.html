@@ -432,7 +432,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
     /* ----- conversation storage ----- */
     async function loadThread(id){
       S.turns = []; const d = db(); if(!d) return;
-      try{ const s = await d.doc("advisor/" + id).get(); if(s.exists){ const v = s.data(); S.turns = Array.isArray(v.turns) ? v.turns : []; } }catch(_){}
+      try{ const s = await d.doc("advisor/" + id).get(); if(s.exists){ const v = s.data(); S.turns = Array.isArray(v.turns) ? JSON.parse(JSON.stringify(v.turns)) : []; /* the store hands back frozen data: copy it so the chat can be added to and marked */ } }catch(_){}
     }
     let saving = Promise.resolve();
     function saveThread(){
@@ -469,7 +469,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       S.turns.forEach((t, i) => {
         if(t.hidden) return;
         if(t.role === "user") parts.push(`<div class="da-msg me">${esc(t.display || t.content)}${t.files && t.files.length ? `<div class="da-files">📎 ${esc(t.files.join(", "))}</div>` : ""}</div>`);
-        else if(t.role === "assistant") parts.push(`<div class="da-msg ai">${md(splitReply(t.content).prose)}</div>${actionCard(t, i)}`);
+        else if(t.role === "assistant"){ let card = ""; try{ card = actionCard(t, i); }catch(_){} parts.push(`<div class="da-msg ai">${md(splitReply(t.content).prose)}</div>${card}`); }
         else if(t.role === "note") parts.push(`<div class="da-msg sys">${esc(t.content)}</div>`);
       });
       if(streamText != null) parts.push(`<div class="da-msg ai">${streamText ? md(splitReply(streamText).prose) : `<span class="da-think">Thinking…</span>`}</div>`);
@@ -662,7 +662,8 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       if(!e.target.closest(".da-apply")) return;
       const rec = cfg.current(); const errEl = card.querySelector(".da-err");
       if(!rec || rec.id !== S.recId){ errEl.textContent = "Open this deal again first."; return; }
-      const picked = (t._items || []).filter((_, j) => { const cb = card.querySelector(`input[data-j="${j}"]`); return cb && cb.checked; });
+      let picked = (t._items || []).filter((_, j) => { const cb = card.querySelector(`input[data-j="${j}"]`); return cb && cb.checked; });
+      if(t.partDone) picked = picked.filter(it => it.kind === "track"); // field changes and the note already went in on an earlier click: never add them twice
       if(!picked.length){ errEl.textContent = "Tick at least one change."; return; }
       const patch = {}, done = [];
       for(const it of picked){
@@ -672,19 +673,21 @@ If the deal record should change (corrected property facts, numbers, notes, stag
           patch[it.k] = v; done.push(`${f.label} ${v}`); }
         if(it.kind === "stage"){ patch[cfg.stageKey] = it.v; done.push(`stage ${it.v}`); }
         if(it.kind === "next"){ patch[cfg.nextKey] = it.v; done.push(`next touch ${it.v}`); }
-        if(it.kind === "note"){ patch.__note = `[${today()} Deal Advisor] ${it.v}`; done.push("note added"); }
+        if(it.kind === "note"){ const have = String((cfg.getField && cfg.getField(cfg.notesKey)) || "");
+          if(have.includes(it.v)) done.push("note already there"); else { patch.__note = `[${today()} Deal Advisor] ${it.v}`; done.push("note added"); } }
       }
       const track = picked.find(it => it.kind === "track");
       card.querySelectorAll("button").forEach(b => b.disabled = true); errEl.textContent = "Saving…";
       try{
         const apv = patch.appraised; // adapters may consume it
-        if(Object.keys(patch).length) await cfg.apply(rec.id, patch);
+        if(Object.keys(patch).length){ await cfg.apply(rec.id, patch); t.partDone = done.slice(); saveThread(); }
         if(apv != null){ try{ const ids = cfg.hubIds ? await cfg.hubIds(rec.id) : null; if(ids && ids.hubPid) await saveAppraised(await getMcp(), ids.hubPid, apv, "From the Deal Advisor"); }catch(_){} }
         if(track){ await addTrack(rec, track.v); done.push(`added to ${TRACKS[track.v].label.split(" (")[0]}`); }
+        if(t.partDone && !done.length) done.push(...t.partDone); else if(t.partDone && picked.every(it => it.kind === "track")) done.unshift(...t.partDone);
         t.applied = "Applied: " + done.join(", ");
         S.turns.push({role:"user", content:`(I applied these changes: ${done.join("; ")}.)`, hidden:true, at:new Date().toISOString()});
         saveThread(); render(); toast("Deal updated");
-      }catch(err){ errEl.textContent = (err && err.message) || "Couldn't apply. Try again."; card.querySelectorAll("button").forEach(b => b.disabled = false); }
+      }catch(err){ errEl.textContent = (t.partDone ? `Saved: ${t.partDone.join(", ")}. Still to do: ` : "") + ((err && err.message) || "Couldn't apply. Try again."); card.querySelectorAll("button").forEach(b => b.disabled = false); }
     });
     async function addTrack(rec, track){
       const ids = cfg.hubIds ? await cfg.hubIds(rec.id) : null;
