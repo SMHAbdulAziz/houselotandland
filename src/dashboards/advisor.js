@@ -11,6 +11,9 @@ window.DealAdvisor = (function(){
   const DB_ID = "41cd2c24-fb52-41ae-95b9-748ee75b2d31", CF = "Cloudflare Developer Platform";
   const GMAIL = "Gmail", GDRIVE = "Google Drive", GDOCS = "Google Docs";
   const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land drafts and docs belong in this account
+  // A private file in houselotandland@gmail.com's Drive (Dec 6, 2026). Before making a doc, the Advisor reads it through
+  // "Google Drive": only that account owns it, so a read that fails or shows another owner means claude.ai picked the wrong Drive.
+  const ACCOUNT_CHECK_FILE = "19p8iNoFHuw6F3c7waS565oEd6WXd8tEV";
   // Harvey's company contact block and signature: every letter and email uses these, never placeholders.
   const LETTERHEAD = ["House Lot & Land Sales Co. LLC", "400 N. Ervay St #130131", "Dallas, TX 75313", "214-702-1519 | houselotandland@gmail.com"];
   const SIGNATURE = ["Respectfully,", "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"];
@@ -540,6 +543,11 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         return {done:`Gmail draft saved: “${it.v.subject.slice(0, 80)}”`, label:"Open the draft", url};
       }
       if(it.kind === "doc"){
+        const wrongDrive = `This dashboard is set to the wrong Google Drive, so nothing was created. Open this dashboard's Permissions (the menu at the top of the page), switch Google Drive to ${BUSINESS_GOOGLE}, then apply again. If there's no switch there, reload the dashboard and pick ${BUSINESS_GOOGLE} when claude.ai asks which Google Drive to use.`;
+        let chk; try{ chk = payloadOf(await m.callTool(GDRIVE, "get_file_metadata", {fileId:ACCOUNT_CHECK_FILE, excludeContentSnippets:true})); }
+        catch(e){ const c = e && e.code; if(c === "server_not_connected" || c === "not_connected" || c === "selection_required" || c === "not_granted" || c === "capability_disabled") throw why(e, "Google Drive"); throw new Error(wrongDrive); }
+        const chkOwner = String((chk && (chk.owner || (chk.file && chk.file.owner))) || "").toLowerCase();
+        if(chkOwner && chkOwner !== BUSINESS_GOOGLE) throw new Error(wrongDrive);
         let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"text/html", textContent:docHtml(it.v.body)}); }catch(e){ throw why(e, "Google Drive"); }
         const p = payloadOf(r), id = p.id || (p.file && p.file.id) || "";
         const url = id ? `https://docs.google.com/document/d/${id}/edit` : (p.viewUrl || "");
