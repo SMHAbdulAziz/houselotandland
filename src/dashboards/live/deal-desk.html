@@ -1175,13 +1175,134 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       const now = new Date().toISOString(), stage = TRACKS[track].stages[0];
       const rid = "d_" + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
       const exists = await d1("SELECT id FROM deals WHERE property_id = ? AND track = ?", [ids.hubPid, track]);
-      if(exists.length) return;
+      if(exists.length){ await exportHandoff(rec.id, exists.map(x => x.id)).catch(() => {}); return; }
       await d1(`INSERT OR IGNORE INTO deals (id, property_id, contact_id, track, stage, ref, next_touch, source, source_app, asking, notes, created_at, updated_at)
         SELECT ?, ?, contact_id, ?, ?, ?, ?, 'Deal Advisor', 'office', asking, ?, ?, ? FROM deals WHERE id = ?`,
         [rid, ids.hubPid, track, stage, await refFor(rec, ids), today(), `Added by the Deal Advisor from the ${cfg.appLabel}.`, now, now, ids.hubId]);
       await d1(`INSERT INTO activities (id, at, property_id, deal_id, kind, summary, by, source) VALUES (?, ?, ?, ?, 'created', ?, 'Deal Advisor', ?)`,
         ["a_" + rid.slice(2), now, ids.hubPid, rid, `Added to ${TRACKS[track].label.split(" (")[0]} by the Deal Advisor`, cfg.app]);
+      await exportHandoff(rec.id, [rid]).catch(() => {});
     }
+
+    /* ----- handoff: when a property is added to another track, its data and Advisor chat follow it (Dec 6, 2026) -----
+       The source dashboard writes deals.data.handoff (fields in a common shape + the chat) on the new track's hub deal.
+       The target dashboard, once its sync has brought the deal in, fills only EMPTY fields (never overwrites Harvey's
+       edits), appends the source notes once, and copies the chat only if that record has no Advisor chat of its own. */
+    const COLL = {subto:"leads", creative:"listings", desk:"deals", taxotc:"parcels"};
+    const APP_LABEL = {subto:"Sub-To Pipeline", creative:"Creative Finance Tracker", desk:"Wholesale Deal Desk", taxotc:"OTC Tax Parcel Finder"};
+    const HANDOFF_SINCE = "2026-11-25";
+    const numv = v => { const x = Number(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(x) && x !== 0 ? x : null; };
+    const blank = v => v == null || v === 0 || (typeof v === "string" && !v.trim());
+    const money0 = v => v ? "$" + Math.round(v).toLocaleString() : "";
+    function toCommon(app, r){
+      r = r || {};
+      if(app === "subto"){ const i = r.inputs || {};
+        return {address:r.address, city:r.city, state:r.state, zip:r.zip, county:r.county, propType:r.propType, units:numv(r.units), beds:numv(r.beds), baths:numv(r.baths), sqft:numv(r.sqft),
+          asking:numv(r.listPrice), value:numv(i.arv), appraised:numv(r.appraised), owner:r.owner, phone:r.phone, email:r.email, mailing:r.mailing, url:r.sourceUrl, notes:r.notes, signal:r.signal,
+          rent:numv(i.rent), loan:{balance:numv(i.balance), rate:numv(i.rate), pi:numv(i.pi), escrow:numv(i.escrow)}}; }
+      if(app === "creative") return {name:r.name, address:r.address, city:r.city, state:r.state, zip:r.zip, county:r.county, propType:r.type, unitsText:r.units,
+          units:numv((String(r.units || "").match(/\d[\d,]*/) || [""])[0]), asking:numv(r.price), appraised:numv(r.appraised), contactText:r.contact, url:r.url,
+          notes:[r.terms && "Terms: " + r.terms, r.cap && "Cap / NOI: " + r.cap, r.next && "Next: " + r.next, r.notes].filter(Boolean).join("\n")};
+      if(app === "desk") return {address:r.address, city:r.city, state:r.state, zip:r.zip, county:r.county, beds:numv(r.beds), baths:numv(r.baths), sqft:numv(r.sqft), acres:numv(r.acres),
+          asking:numv(r.asking), value:numv(r.arv), appraised:numv(r.enrich && r.enrich.appraisedValue), owner:r.sellerName, phone:r.sellerPhone, email:r.sellerEmail, notes:r.notes};
+      if(app === "taxotc") return {address:r.address, city:r.city, state:r.state, zip:r.zip, county:r.county, acres:numv(r.acres), asking:numv(r.price), appraised:numv(r.appraised), url:r.url,
+          notes:[r.apn && "APN " + r.apn, r.notes].filter(Boolean).join("\n")};
+      return {};
+    }
+    function fromCommon(app, c, cur, fromLabel){
+      const p = {}, set = (k, v) => { if(v != null && v !== "" && blank(cur[k])) p[k] = v; };
+      const contact = [c.owner, c.phone, c.email].filter(Boolean).join(", ") || c.contactText || "";
+      ["address", "city", "state", "zip", "county"].forEach(k => set(k, c[k]));
+      if(app === "subto"){
+        ["propType", "units", "beds", "baths", "sqft", "owner", "phone", "email", "mailing", "signal"].forEach(k => set(k, c[k]));
+        set("listPrice", c.asking); set("sourceUrl", c.url);
+        const i = {...(cur.inputs || {})}; let ch = false; const fi = (k, v) => { if(v && blank(i[k])){ i[k] = v; ch = true; } };
+        fi("arv", c.value || c.asking); fi("rent", c.rent); if(c.loan){ fi("balance", c.loan.balance); fi("rate", c.loan.rate); fi("pi", c.loan.pi); fi("escrow", c.loan.escrow); }
+        if(ch) p.inputs = i;
+      }
+      if(app === "creative"){
+        if(c.name && (blank(cur.name) || cur.name === cur.address)) p.name = c.name;
+        set("units", c.unitsText || (c.units ? String(c.units) : "")); set("price", money0(c.asking)); set("contact", contact); set("url", c.url);
+        if(!p.contact && c.owner && !String(cur.contact || "").includes(c.owner)) p.contact = [c.owner, cur.contact, c.email].filter(Boolean).join(", ");
+        if(c.propType && blank(cur.type)) p.type = c.propType;
+      }
+      if(app === "desk"){
+        ["beds", "baths", "sqft", "acres"].forEach(k => set(k, c[k]));
+        set("asking", c.asking); set("arv", c.value); set("sellerName", c.owner); set("sellerPhone", c.phone); set("sellerEmail", c.email);
+      }
+      if(app === "taxotc"){ set("acres", c.acres ? String(c.acres) : ""); set("price", c.asking); set("url", c.url); }
+      if(app !== "desk" && c.appraised && blank(cur.appraised)){ p.appraised = c.appraised; p.fmv = fmv(c.appraised); }
+      const l = c.loan || {}, rate = l.rate ? (l.rate < 1 ? (l.rate * 100).toFixed(2) : l.rate) + "%" : "";
+      const extra = [
+        app !== "subto" && c.signal && "Signal: " + c.signal,
+        app !== "subto" && c.mailing && "Owner mailing address: " + c.mailing,
+        app === "creative" && c.value && "Market value / ARV used there: " + money0(c.value),
+        app !== "subto" && c.rent && "Market rent used there: " + money0(c.rent) + "/mo",
+        app !== "subto" && (l.balance || l.pi) && `Existing loan: balance ${money0(l.balance) || "unknown"}, rate ${rate || "unknown"}, P&I ${money0(l.pi) || "unknown"}/mo`,
+      ].filter(Boolean);
+      const body = [String(c.notes || "").trim(), ...extra].filter(Boolean).join("\n");
+      const curN = String(cur.notes || "");
+      if(body && !curN.includes(body.slice(0, 80))) p.notes = (curN.trim() ? curN.trimEnd() + "\n\n" : "") + `[${today()}] Carried over from the ${fromLabel}:\n` + body;
+      if(Object.keys(p).length){ const now = new Date().toISOString(); if(app === "subto") p.updatedAt = now; else if(app !== "desk") p.updated = now; }
+      return p;
+    }
+    function compactChat(turns){
+      const keep = ["role", "content", "display", "at", "files", "hidden", "applied"];
+      let out = (turns || []).filter(t => t && t.content).map(t => { const o = {}; keep.forEach(k => { if(t[k] != null) o[k] = t[k]; }); o.content = String(o.content).slice(0, 8000); return o; });
+      while(out.length > 1 && JSON.stringify(out).length > 90000) out = out.slice(1);
+      return out;
+    }
+    async function rawRecord(id){ const d = db(); if(!d || !COLL[cfg.app]) return null; try{ const s = await d.doc(COLL[cfg.app] + "/" + id).get(); return s.exists ? JSON.parse(JSON.stringify(s.data())) : null; }catch(_){ return null; } }
+    async function exportHandoff(recId, dealIds){
+      const r = await rawRecord(recId); if(!r || !dealIds.length) return;
+      let turns = []; try{ const s = await db().doc("advisor/" + recId).get(); if(s.exists) turns = (s.data() || {}).turns || []; }catch(_){}
+      const h = {v:1, from:cfg.app, fromLabel:APP_LABEL[cfg.app] || cfg.appLabel, fromId:recId, at:new Date().toISOString(), pending:1, fields:toCommon(cfg.app, r), chat:compactChat(turns)};
+      for(const id of dealIds)
+        await d1("UPDATE deals SET data = json_set(COALESCE(data, '{}'), '$.handoff', json(?)) WHERE id = ? AND json_extract(COALESCE(data, '{}'), '$.handoff') IS NULL", [JSON.stringify(h), id]);
+    }
+    let hubmapCache = null;
+    async function localIdFor(hid){
+      const d = db(); if(!d) return null;
+      try{
+        if(cfg.app === "desk"){ const s = await d.collection("deals").get(); const x = s.docs.find(z => (z.data() || {}).hubId === hid || z.id === "hub_" + hid); return x ? x.id : null; }
+        if(!hubmapCache) hubmapCache = (await d.collection("hubmap").get()).docs.map(z => ({id:z.id, ...(z.data() || {})}));
+        const x = hubmapCache.find(z => z.hubId === hid); return x ? x.id : null;
+      }catch(_){ return null; }
+    }
+    let handoffBusy = false;
+    async function handoffTick(){
+      if(handoffBusy || !db() || !(cfg.ready && cfg.ready())) return;
+      handoffBusy = true; hubmapCache = null;
+      try{
+        // 1) Send: deals added to another track after this dashboard's deal on the same property, with nothing carried over yet.
+        const out = await d1(`SELECT d.id AS nid, s.id AS sid FROM deals d JOIN deals s ON s.property_id = d.property_id AND s.track = ? AND s.created_at < d.created_at
+          WHERE d.track != ? AND d.created_at >= ? AND json_extract(COALESCE(d.data, '{}'), '$.handoff') IS NULL LIMIT 20`, [cfg.track, cfg.track, HANDOFF_SINCE]);
+        for(const row of out){ const lid = await localIdFor(row.sid); if(lid) await exportHandoff(lid, [row.nid]).catch(() => {}); }
+        // 2) Receive: hand-offs waiting for this dashboard's track.
+        const inc = await d1("SELECT id, data FROM deals WHERE track = ? AND json_extract(COALESCE(data, '{}'), '$.handoff.pending') = 1 LIMIT 20", [cfg.track]);
+        for(const row of inc){
+          let h = null; try{ h = (JSON.parse(row.data || "{}") || {}).handoff; }catch(_){}
+          if(!h || h.from === cfg.app) continue;
+          const lid = await localIdFor(row.id); if(!lid) continue; // this dashboard hasn't brought the deal in yet; next time
+          const cur = await rawRecord(lid); if(!cur) continue;
+          const patch = fromCommon(cfg.app, h.fields || {}, cur, h.fromLabel || "other dashboard");
+          if(Object.keys(patch).length) await db().doc(COLL[cfg.app] + "/" + lid).update(patch);
+          let chatCopied = false;
+          if(Array.isArray(h.chat) && h.chat.length){
+            let has = false; try{ const s = await db().doc("advisor/" + lid).get(); has = s.exists && ((s.data() || {}).turns || []).length > 0; }catch(_){ has = true; }
+            if(!has){
+              const turns = [{role:"note", content:`Conversation carried over from the ${h.fromLabel} on ${String(h.at || "").slice(0, 10)}. Attachments from there aren't included.`}, ...h.chat];
+              await db().doc("advisor/" + lid).set({turns, updatedAt:new Date().toISOString(), app:cfg.app, from:h.from}); chatCopied = true;
+              if(S.recId === lid && !S.busy){ await loadThread(lid); render(); }
+            }
+          }
+          await d1("UPDATE deals SET data = json_remove(json_set(data, '$.handoff.pending', 0, '$.handoff.appliedAt', ?, '$.handoff.result', ?), '$.handoff.chat') WHERE id = ?",
+            [new Date().toISOString(), `${Object.keys(patch).length} fields${chatCopied ? ", chat copied" : ""}`, row.id]);
+        }
+      }catch(_){}
+      handoffBusy = false;
+    }
+    setTimeout(handoffTick, 15000); setInterval(handoffTick, 5 * 60 * 1000);
 
     /* ----- deep link from the back office: #advise-d-xxxx ----- */
     async function fromHash(){
