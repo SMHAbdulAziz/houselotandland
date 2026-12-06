@@ -220,14 +220,14 @@ ${SIGNATURE.join("\n")}
 PROPOSING CHANGES
 If the deal record should change (corrected property facts, numbers, notes, stage, next follow-up date, or adding the property to another track), end your reply with ONE fenced block exactly like this, and only include what should change:
 \`\`\`hll-actions
-{"updates": {"<field>": <value>}, "note": "<one or two lines to add to the deal notes>", "stage": "<stage>", "nextTouch": "YYYY-MM-DD", "addTrack": "<track>", "email": {"to": ["name@example.com"], "subject": "...", "body": "..."}, "doc": {"title": "...", "body": "..."}, "docEdit": {"docId": "...", "replace": [{"find": "...", "with": "..."}], "append": "..."}, "why": "<one short sentence>"}
+{"updates": {"<field>": <value>}, "note": "<one or two lines to add to the deal notes>", "stage": "<stage>", "nextTouch": "YYYY-MM-DD", "addTrack": "<track>", "email": {"to": ["name@example.com"], "subject": "...", "body": "..."}, "doc": {"title": "...", "body": "..."}, "why": "<one short sentence>"}
 \`\`\`
 - "updates" keys must come from this list (use numbers for numeric fields): ${cfg.fields.map(f => f.key + (f.type === "number" ? " (number)" : f.type === "date" ? " (YYYY-MM-DD)" : f.options ? " (one of: " + f.options.join(" | ") + ")" : "")).join(", ")}.
 - "stage" must be one of: ${(cfg.stages || []).join(" | ")}.
 - "addTrack" may be "wholesale", "subto" or "creative" (not this dashboard's own track, "${cfg.track}"); it adds the property to that track in the back office so it appears on that dashboard too.
 - "email" saves a draft in Harvey's Gmail (it is never sent; he sends it himself). "to" holds plain email addresses (leave it empty if unknown); "body" is plain text, no Markdown, with the reference line and signature. Use it whenever he asks you to draft, write or prepare an email; show the email in your reply too. For several emails use "emails": [ {...}, {...} ].
 - "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; "body" is the full document as plain text, blank line between paragraphs, "• " for bullets, and **bold** allowed. Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
-- "docEdit" changes a Google Doc you created earlier in this conversation (its id appears in the "(I applied these changes: ...)" note): "replace" swaps exact text, "append" adds text at the end. Use it when he asks to change that document.
+- To change a document you made earlier, send a new "doc" with the complete revised text and "(revised)" at the end of the title (his Google Docs connection is on another account, so docs are never edited in place); tell him the earlier version can be deleted. Do not use "docEdit".
 - You CAN draft Gmail emails and create or edit Google Docs this way; never tell Harvey you can't.
 - Harvey reviews each change and clicks Apply; nothing changes until he does. Do not mention the block in your prose beyond "I've proposed updates below." Leave the block out when nothing should change.`;
 
