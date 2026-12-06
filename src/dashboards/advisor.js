@@ -516,6 +516,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
     async function runExternal(it){
       const m = await getMcp(); if(!m) throw new Error("Your Google connections aren't available in this view. Open the dashboard in claude.ai.");
       const why = (err, app) => { const c = err && err.code; if(c === "server_not_connected" || c === "not_connected") return new Error(`Connect ${app} in claude.ai (Settings, Connectors), then apply again.`);
+        if(c === "selection_required") return new Error(`You have more than one ${app} connected. When claude.ai asks which one this dashboard should use, pick ${BUSINESS_GOOGLE} (reload the dashboard if the question doesn't show), then apply again.`);
         if(c === "not_granted" || c === "capability_disabled") return new Error(`This dashboard isn't allowed to use ${app} yet. Allow it in the dashboard's Permissions, then apply again.`);
         return new Error(`${app} didn't confirm: ${String((err && err.message) || "try again").slice(0, 200)}`); };
       if(it.kind === "email"){
