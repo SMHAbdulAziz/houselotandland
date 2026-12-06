@@ -317,6 +317,7 @@ window.DealAdvisor = (function(){
   "use strict";
   const DB_ID = "41cd2c24-fb52-41ae-95b9-748ee75b2d31", CF = "Cloudflare Developer Platform";
   const GMAIL = "Gmail", GDRIVE = "Google Drive", GDOCS = "Google Docs";
+  const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land drafts and docs belong in this account
   // Harvey's company contact block and signature: every letter and email uses these, never placeholders.
   const LETTERHEAD = ["House Lot & Land Sales Co. LLC", "400 N. Ervay St #130131", "Dallas, TX 75313", "214-702-1519 | houselotandland@gmail.com"];
   const SIGNATURE = ["Respectfully,", "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"];
@@ -833,7 +834,8 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"text/html", textContent:docHtml(it.v.body)}); }catch(e){ throw why(e, "Google Drive"); }
         const p = payloadOf(r), id = p.id || (p.file && p.file.id) || "";
         const url = id ? `https://docs.google.com/document/d/${id}/edit` : (p.viewUrl || "");
-        return {done:`Google Doc created: “${it.v.title.slice(0, 80)}” (doc id ${id || "unknown"})`, label:"Open the doc", url};
+        const owner = String(p.owner || "").toLowerCase(), wrong = owner && owner !== BUSINESS_GOOGLE;
+        return {done:`Google Doc created: “${it.v.title.slice(0, 80)}” (doc id ${id || "unknown"})${wrong ? `. Heads up: it went to ${owner}'s Drive, not ${BUSINESS_GOOGLE}. Reconnect Google Drive and Google Docs in claude.ai (Settings, Connectors) with ${BUSINESS_GOOGLE}` : ""}`, label:"Open the doc", url};
       }
       if(it.kind === "docEdit"){
         const requests = it.v.replace.map(x => ({replaceAllText:{containsText:{text:x.find, matchCase:true}, replaceText:x.with}}));
