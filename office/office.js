@@ -5,7 +5,7 @@ const stateSelect = (name, cur, attrs = "") => `<select name="${name}" ${attrs}>
 const cityLine = (p) => [p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 import { shabbatStatus, fmtTime } from "/js/shabbat.js";
 import { CURB, CURB_LOT, CURB_ADDONS, CURB_QUOTE, curbQuoteSuggest } from "/js/services-catalog.js";
-import { OWNER_TEMPLATES, renderOwnerEmail } from "/office/owner-email.js";
+import { OWNER_TEMPLATES, renderOwnerEmail, ownerOffers, offersText } from "/office/owner-email.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -554,7 +554,10 @@ async function wireOwnerEmail(p, ds, contacts) {
   const fill = () => {
     const v = Object.fromEntries(new FormData(f));
     const tk = (OWNER_TEMPLATES[v.tpl] || {}).track, ref = ((ds.find((x) => x.track === tk && x.ref) || ds.find((x) => x.track === "wholesale" && x.ref) || ds.find((x) => x.ref)) || {}).ref || "";
-    const r = renderOwnerEmail(v.tpl, v.lang, { recipient: v.recipient, lateOwner: v.late, property: propLine(p), propertyShort: p.address || p.name || "", mailAddress: mailAddress || v.mail || "", ref });
+    const tt = OWNER_TEMPLATES[v.tpl] || {}, offers = ownerOffers(p, ds, tt.track);
+    const r = renderOwnerEmail(v.tpl, v.lang, { recipient: v.recipient, lateOwner: v.late, property: propLine(p), propertyShort: p.address || p.name || "", mailAddress: mailAddress || v.mail || "", ref,
+      offersText: offersText(tt.track, tt.kind, v.lang, offers) });
+    $("oeMsg").textContent = offers ? "" : "No value on file, so this draft has no offer amounts. Add a Value / ARV to the deal (or enrich the property) to include them.";
     f.subject.value = r.subject; f.body.value = r.body;
     const dead = (OWNER_TEMPLATES[v.tpl] || {}).kind === "deceased";
     $("oeLateWrap").hidden = !dead; if ($("oeTextWrap")) $("oeTextWrap").hidden = !dead; // phone texts exist only for the estate letters
