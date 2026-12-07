@@ -566,12 +566,16 @@ async function wireOwnerEmail(p, ds, contacts) {
     const t = OWNER_TEMPLATES[f.tpl.value], d = ds.find((x) => x.track === t.track);
     try { await send("activity", "POST", { property_id: p.id, deal_id: d ? d.id : null, contact_id: (contacts.find((c) => c.email === f.to.value.trim()) || {}).id || null, kind: "email",
       summary: `${how}: “${f.subject.value}” (${t.label}${f.lang.value === "es" ? ", Spanish" : ""})${f.to.value ? " to " + f.to.value.trim() : ""}` }); } catch {}
+    // Harvey's rule (Dec 6, 2026): a drafted letter or email sets the deal's next touch one week after the draft date.
+    if (d) { const n = new Date(); n.setDate(n.getDate() + 7); const nt = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+      try { await send("deal/" + d.id, "PATCH", { next_touch: nt }); d.next_touch = nt; return nt; } catch {} }
+    return "";
   };
   $("oeGmail").onclick = async () => {
     if (!f.to.value.trim()) { $("oeMsg").textContent = "Add the email address first (or use Copy text)."; return; }
     if (!mailAddress && !f.mail.value.trim()) { $("oeMsg").textContent = "Add your mailing address first."; return; }
     open("https://mail.google.com/mail/?authuser=houselotandland@gmail.com&view=cm&fs=1&to=" + encodeURIComponent(f.to.value.trim()) + "&su=" + encodeURIComponent(f.subject.value) + "&body=" + encodeURIComponent(f.body.value), "_blank", "noopener");
-    await done("Email drafted in Gmail"); $("oeMsg").textContent = "Draft opened in Gmail and logged in the history.";
+    const nt = await done("Email drafted in Gmail"); $("oeMsg").textContent = "Draft opened in Gmail and logged in the history." + (nt ? ` Next touch set to ${nt}.` : "");
   };
   if ($("oeText")) $("oeText").onclick = async () => {
     const tpl = "heir_" + OWNER_TEMPLATES[f.tpl.value].track, btn = $("oeText");
@@ -582,7 +586,7 @@ async function wireOwnerEmail(p, ds, contacts) {
     btn.disabled = false;
   };
   $("oeCopy").onclick = async () => {
-    try { await navigator.clipboard.writeText(f.subject.value + "\n\n" + f.body.value); $("oeMsg").textContent = "Copied."; await done("Email text copied"); } catch { $("oeMsg").textContent = "Couldn't copy; select the text and copy it."; }
+    try { await navigator.clipboard.writeText(f.subject.value + "\n\n" + f.body.value); const nt = await done("Email text copied"); $("oeMsg").textContent = "Copied." + (nt ? ` Next touch set to ${nt}.` : ""); } catch { $("oeMsg").textContent = "Couldn't copy; select the text and copy it."; }
   };
 }
 

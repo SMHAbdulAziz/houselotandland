@@ -655,6 +655,7 @@ window.DealAdvisor = (function(){
   }
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+  const weekOut = () => { const d = new Date(); d.setDate(d.getDate() + 7); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
 
   const RULES = (cfg) => `You are the Deal Advisor inside House Lot & Land Sales Co. LLC's ${cfg.appLabel}. You work for Harvey Searcy, the owner (Dallas-Fort Worth, Texas; buys nationwide). He is the principal and decides; you advise him like a sharp, frugal real estate investor and acquisitions manager who knows his business.
 
@@ -691,6 +692,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
 - "stage" must be one of: ${(cfg.stages || []).join(" | ")}.
 - "addTrack" may be "wholesale", "subto" or "creative" (not this dashboard's own track, "${cfg.track}"); it adds the property to that track in the back office so it appears on that dashboard too.
 - "email" saves a draft in Harvey's Gmail (it is never sent; he sends it himself). "to" holds plain email addresses (leave it empty if unknown); "body" is plain text, no Markdown, with the reference line and signature. Use it whenever he asks you to draft, write or prepare an email; show the email in your reply too. For several emails use "emails": [ {...}, {...} ].
+- Follow-up after a draft (Harvey's rule, Dec 6, 2026): whenever you propose a letter ("doc") or an email draft, the next touch is set automatically to one week after the draft date, so do not propose a different "nextTouch" with it and mention in your reply that the follow-up is set for ${weekOut()}.
 - "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; "body" is the full document as plain text: exactly one blank line between paragraphs (and between the letterhead, date, recipient address, Re: line, greeting, each body paragraph, reference line and closing), no blank lines inside the letterhead or an address block, a list placed right after the line that introduces it, "• " or "1. " for list items, **bold** allowed (bold the company name and the Re: line in letters). Write the closing exactly as "Respectfully," then, on the very next lines with no blank line, "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"; the layout puts Harvey's handwritten signature between "Respectfully," and his name. Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
 - To change a document you made earlier, send a new "doc" with the complete revised text and "(revised)" at the end of the title (his Google Docs connection is on another account, so docs are never edited in place); tell him the earlier version can be deleted. Do not use "docEdit".
 - You CAN draft Gmail emails and create or edit Google Docs this way; never tell Harvey you can't.
@@ -881,6 +883,11 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         const reps = (Array.isArray(de.replace) ? de.replace : []).filter(r => r && r.find);
         items.push({kind:"docEdit", v:{docId:String(de.docId), replace:reps.map(r => ({find:String(r.find), with:String(r.with ?? "")})), append:de.append ? String(de.append) : ""},
           label:`Edit the Google Doc: ${reps.length ? reps.length + " change" + (reps.length > 1 ? "s" : "") : ""}${reps.length && de.append ? " and " : ""}${de.append ? "add text at the end" : ""}`}); }
+      // Harvey's rule (Dec 6, 2026): drafting a letter or email sets the next touch one week after the draft date.
+      if(items.some(it => it.kind === "doc" || it.kind === "email") && cfg.nextKey){
+        for(let i = items.length - 1; i >= 0; i--) if(items[i].kind === "next") items.splice(i, 1);
+        items.push({kind:"nextDraft", v:"", label:`Next follow-up → ${weekOut()} (one week after the draft; set once the draft is made)`});
+      }
       if(!items.length) return "";
       t._items = items;
       const links = (t.links || []).filter(l => /^https:\/\//.test(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join(" · ");
@@ -1113,10 +1120,14 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         if(Object.keys(patch).length){ await cfg.apply(rec.id, patch); t.partDone = done.slice(); saveThread(); }
         if(apv != null){ try{ const ids = cfg.hubIds ? await cfg.hubIds(rec.id) : null; if(ids && ids.hubPid) await saveAppraised(await getMcp(), ids.hubPid, apv, "From the Deal Advisor"); }catch(_){} }
         if(track){ await addTrack(rec, track.v); done.push(`added to ${TRACKS[track.v].label.split(" (")[0]}`); }
+        let drafted = false;
         for(const it of picked.filter(x => ["email", "doc", "docEdit"].includes(x.kind))){
           const r = await runExternal(it);
           t.extDone = [...(t.extDone || []), extKey(it)]; t.links = [...(t.links || []), ...(r.url ? [{label:r.label, url:r.url}] : [])];
-          done.push(r.done); saveThread();
+          done.push(r.done); saveThread(); if(it.kind !== "docEdit") drafted = true;
+        }
+        if(drafted && picked.some(x => x.kind === "nextDraft") && !t.nextDraftDone){
+          const nd = weekOut(); await cfg.apply(rec.id, {[cfg.nextKey]: nd}); t.nextDraftDone = nd; done.push(`next touch ${nd}`); saveThread();
         }
         if(t.partDone && !done.length) done.push(...t.partDone); else if(t.partDone && picked.every(it => !["u", "stage", "next", "note"].includes(it.kind))) done.unshift(...t.partDone);
         t.applied = "Applied: " + done.join(", ");
