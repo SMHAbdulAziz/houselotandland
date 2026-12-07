@@ -230,9 +230,9 @@ window.DealAdvisor = (function(){
   const DB_ID = "41cd2c24-fb52-41ae-95b9-748ee75b2d31", CF = "Cloudflare Developer Platform";
   const GMAIL = "Gmail", GDRIVE = "Google Drive", GDOCS = "Google Docs";
   const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land drafts and docs belong in this account
-  // Harvey's signature: "HLLS signature.jpg" in houselotandland@gmail.com's Drive (1065x595), shown at 25% as he asked (Dec 6, 2026). docHtml puts it right under "Respectfully,"
+  // Harvey's signature: "HLLS signature.jpg" in houselotandland@gmail.com's Drive, stored at 624x349 (300 dpi at print size); shown at 2.08 x 1.2 in (Dec 7, 2026). docHtml puts it right under "Respectfully,"
   // with no space above or below, then his name and title, as in that letter. Private: never put it on a public page.
-  const SIGNATURE_IMG = {w:266, h:149, src:"__HLL_SIGNATURE__"};
+  const SIGNATURE_IMG = {w:200, h:115, src:"__HLL_SIGNATURE__"};
   // Harvey's company contact block and signature: every letter and email uses these, never placeholders.
   const LETTERHEAD = ["House Lot & Land Sales Co. LLC", "400 N. Ervay St #130131", "Dallas, TX 75313", "214-702-1519 | houselotandland@gmail.com"];
   const SIGNATURE = ["Respectfully,", "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"];
@@ -301,7 +301,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
 - "addTrack" may be "wholesale", "subto" or "creative" (not this dashboard's own track, "${cfg.track}"); it adds the property to that track in the back office so it appears on that dashboard too.
 - "email" saves a draft in Harvey's Gmail (it is never sent; he sends it himself). "to" holds plain email addresses (leave it empty if unknown); "body" is plain text, no Markdown, with the reference line and signature. Use it whenever he asks you to draft, write or prepare an email; show the email in your reply too. For several emails use "emails": [ {...}, {...} ].
 - Follow-up after a draft (Harvey's rule, Dec 6, 2026): whenever you propose a letter ("doc") or an email draft, the next touch is set automatically to one week after the draft date, so do not propose a different "nextTouch" with it and mention in your reply that the follow-up is set for ${weekOut()}.
-- "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; "body" is the full document as plain text: exactly one blank line between paragraphs (and between the letterhead, date, recipient address, Re: line, greeting, each body paragraph, reference line and closing), no blank lines inside the letterhead or an address block, a list placed right after the line that introduces it, "• " or "1. " for list items, **bold** allowed (bold the company name and the Re: line in letters). Write the closing exactly as "Respectfully," then, on the very next lines with no blank line, "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"; the layout puts Harvey's handwritten signature between "Respectfully," and his name. Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
+- "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; optional "label" is the short document type for the page footer (for example "Offer Letter", "Follow-up Letter"; the footer reads "HLLS | <label> - (Ref HL-XXXXX) | page N of M" and is added for you, so never write a footer in the body); "body" is the full document as plain text: exactly one blank line between paragraphs (and between the letterhead, date, recipient address, Re: line, greeting, each body paragraph, reference line and closing), no blank lines inside the letterhead or an address block, a list placed right after the line that introduces it, "• " or "1. " for list items, **bold** allowed (bold the company name and the Re: line in letters). Write the closing exactly as "Respectfully," then, on the very next lines with no blank line, "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"; the layout puts Harvey's handwritten signature between "Respectfully," and his name. Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
 - To change a document you made earlier, send a new "doc" with the complete revised text and "(revised)" at the end of the title (his Google Docs connection is on another account, so docs are never edited in place); tell him the earlier version can be deleted. Do not use "docEdit".
 - You CAN draft Gmail emails and create or edit Google Docs this way; never tell Harvey you can't.
 - Harvey reviews each change and clicks Apply; nothing changes until he does. Do not mention the block in your prose beyond "I've proposed updates below." Leave the block out when nothing should change.`;
@@ -770,6 +770,75 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       });
       return `<html><body style="font-family:'Times New Roman';font-size:12pt">${out.join("\n")}</body></html>`;
     }
+    // Letters as Word files (Dec 7, 2026): Drive converts the .docx into a Google Doc and keeps what an HTML import can't:
+    // Harvey's footer (line above, centered Arial bold 10 pt "HLLS | <type> - (Ref HL-XXXXX) | page N of M", live page fields,
+    // as in his Wycliff letter) and the signature at 2.08 x 1.2 in. Same paragraph rules as docHtml.
+    function docLabel(title, body, label){
+      const ref = (String(title) + " " + String(body)).match(/HL-[A-Z0-9]{5}/);
+      const type = label || (/offer letter/i.test(title) ? "Offer Letter" : /letter/i.test(title) ? "Letter" : "Document");
+      return `HLLS | ${type}${ref ? ` - (Ref ${ref[0]})` : ""}`;
+    }
+    function docDocx(text, title, label){
+      const X = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+      const SP = '<w:spacing w:before="0" w:after="0" w:line="276" w:lineRule="auto"/>';
+      const runs = s => String(s).split(/(\*\*[^*]+\*\*)/).filter(Boolean).map(t => /^\*\*[^*]+\*\*$/.test(t)
+        ? `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${X(t.slice(2, -2))}</w:t></w:r>` : `<w:r><w:t xml:space="preserve">${X(t)}</w:t></w:r>`).join("");
+      const P = (inner, ind) => `<w:p><w:pPr>${SP}${ind || ""}</w:pPr>${inner || ""}</w:p>`;
+      const IND = '<w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs><w:ind w:left="720" w:hanging="360"/>';
+      const EMU = 914400, cx = Math.round(2.08 * EMU), cy = Math.round(1.2 * EMU);
+      const IMG = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="Signature"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="signature.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+      const blocks = String(text).replace(/\r/g, "").split(/\n{2,}/).map(b => b.trim()).filter(Boolean);
+      const out = [];
+      blocks.forEach((b, n) => {
+        const lines = b.split("\n").map(l => l.trimEnd());
+        const isUl = lines.every(l => /^(•|-|\*)\s+/.test(l)), isOl = lines.every(l => /^\d+[.)]\s+/.test(l));
+        const prevIntro = n > 0 && /:\s*$/.test(blocks[n - 1]);
+        const prevClosing = n > 0 && CLOSING.test(blocks[n - 1].split("\n").pop().trim());
+        if(n > 0 && !((isUl || isOl) && prevIntro) && !prevClosing) out.push(P(""));
+        lines.forEach((l, i) => {
+          const bul = l.match(/^(•|-|\*)\s+(.*)$/), num = l.match(/^(\d+)[.)]\s+(.*)$/);
+          if(bul) out.push(P(`<w:r><w:t xml:space="preserve">•</w:t></w:r><w:r><w:tab/></w:r>` + runs(bul[2]), IND));
+          else if(num) out.push(P(`<w:r><w:t xml:space="preserve">${num[1]}.</w:t></w:r><w:r><w:tab/></w:r>` + runs(num[2]), IND));
+          else out.push(P(runs(l)));
+          if(CLOSING.test(l.trim())) out.push(P(IMG));
+        });
+      });
+      const FR = '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:b/><w:sz w:val="20"/></w:rPr>';
+      const ft = s => `<w:r>${FR}<w:t xml:space="preserve">${X(s)}</w:t></w:r>`;
+      const fld = c => `<w:r>${FR}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${FR}<w:instrText xml:space="preserve"> ${c} </w:instrText></w:r><w:r>${FR}<w:fldChar w:fldCharType="separate"/></w:r><w:r>${FR}<w:t>1</w:t></w:r><w:r>${FR}<w:fldChar w:fldCharType="end"/></w:r>`;
+      const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+      const files = {
+        "[Content_Types].xml": H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
+        "_rels/.rels": H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/_rels/document.xml.rels": H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/signature.jpeg"/></Relationships>',
+        "word/styles.xml": H + `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`,
+        "word/footer1.xml": H + `<w:ftr ${W}><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="6" w:space="4" w:color="808080"/></w:pBdr><w:jc w:val="center"/></w:pPr>${ft(docLabel(title, text, label) + " | page ")}${fld("PAGE")}${ft(" of ")}${fld("NUMPAGES")}</w:p></w:ftr>`,
+        "word/document.xml": H + `<w:document ${W}><w:body>${out.join("")}<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+      };
+      const enc = new TextEncoder(), parts = Object.entries(files).map(([n, c]) => [n, enc.encode(c)]);
+      const sig = String(SIGNATURE_IMG.src).split(",")[1] || "";
+      if(sig){ const bin = atob(sig), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); parts.push(["word/media/signature.jpeg", u]); }
+      return zipStore(parts);
+    }
+    // Minimal ZIP writer (stored, no compression), returns base64.
+    function zipStore(parts){
+      const T = zipStore.t || (zipStore.t = Array.from({length:256}, (_, n) => { let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }));
+      const crc = u => { let c = 0xFFFFFFFF; for(let i = 0; i < u.length; i++) c = T[(c ^ u[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+      const enc = new TextEncoder(), chunks = [], central = []; let off = 0;
+      const le = (n, b) => { const a = []; for(let i = 0; i < b; i++) a.push((n >>> (8 * i)) & 0xFF); return a; };
+      for(const [name, data] of parts){
+        const nm = enc.encode(name), c = crc(data);
+        const head = [...le(0x04034b50, 4), ...le(20, 2), ...le(0, 2), ...le(0, 2), ...le(0, 2), ...le(0x21, 2), ...le(c, 4), ...le(data.length, 4), ...le(data.length, 4), ...le(nm.length, 2), ...le(0, 2)];
+        chunks.push(new Uint8Array(head), nm, data);
+        central.push(new Uint8Array([...le(0x02014b50, 4), ...le(20, 2), ...le(20, 2), ...le(0, 2), ...le(0, 2), ...le(0, 2), ...le(0x21, 2), ...le(c, 4), ...le(data.length, 4), ...le(data.length, 4), ...le(nm.length, 2), ...le(0, 2), ...le(0, 2), ...le(0, 2), ...le(0, 2), ...le(0, 4), ...le(off, 4)]), nm);
+        off += head.length + nm.length + data.length;
+      }
+      const cdSize = central.reduce((a, u) => a + u.length, 0);
+      const all = [...chunks, ...central, new Uint8Array([...le(0x06054b50, 4), ...le(0, 2), ...le(0, 2), ...le(parts.length, 2), ...le(parts.length, 2), ...le(cdSize, 4), ...le(off, 4), ...le(0, 2)])];
+      let bin = ""; for(const u of all) for(let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      return btoa(bin);
+    }
     async function runExternal(it){
       const m = await getMcp(); if(!m) throw new Error("Your Google connections aren't available in this view. Open the dashboard in claude.ai.");
       const why = (err, app) => { const c = err && err.code; if(c === "server_not_connected" || c === "not_connected") return new Error(`Connect ${app} in claude.ai (Settings, Connectors), then apply again.`);
@@ -782,7 +851,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         return {done:`Gmail draft saved: “${it.v.subject.slice(0, 80)}”`, label:"Open the draft", url};
       }
       if(it.kind === "doc"){
-        let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"text/html", textContent:docHtml(it.v.body)}); }catch(e){ throw why(e, "Google Drive"); }
+        let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", base64Content:docDocx(it.v.body, it.v.title, it.v.label)}); }catch(e){ throw why(e, "Google Drive"); }
         const p = payloadOf(r), id = p.id || (p.file && p.file.id) || "";
         const url = id ? `https://docs.google.com/document/d/${id}/edit` : (p.viewUrl || "");
         // Account check after the fact (Dec 7, 2026): create_file reports the owner. If the doc landed in another Drive, say so (with its link)
