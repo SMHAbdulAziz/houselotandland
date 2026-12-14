@@ -69,11 +69,12 @@
     }
     
     .nav-contact .phone-link {
-        display: none;
+        font-size: 12px;
     }
     .nav-contact {
         margin-left: auto;
         margin-right: 12px;
+        gap: 8px;
     }
     
     .nav-toggle {
@@ -241,6 +242,9 @@
 
 /* Small Mobile */
 @media (max-width: 360px) {
+    .nav-contact .phone-link { font-size: 11px; }
+    .nav-contact .phone-link i { display: none; }
+    .lang-toggle { padding: 7px 10px; font-size: 12px; }
     .hero-title {
         font-size: var(--font-size-2xl);
     }
