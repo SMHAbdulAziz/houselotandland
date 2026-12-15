@@ -9,7 +9,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sig = "data:image/jpeg;base64," + open(os.path.join(here, "private", "signature.b64")).read().strip()
 out = os.path.join(here, ".publish"); os.makedirs(out, exist_ok=True)
 for src, name in [("live/deal-desk.html", "deal-desk.html"), ("live/sub-to-pipeline.html", "sub-to-pipeline.html"),
-                  ("live/creative-finance-tracker.html", "creative-finance-tracker.html"), ("otc/published.html", "otc.html")]:
+                  ("live/creative-finance-tracker.html", "creative-finance-tracker.html"), ("otc/published.html", "otc.html"), ("wraps/published.html", "wraps.html")]:
     s = open(os.path.join(here, src)).read()
     assert "__HLL_SIGNATURE__" in s, src + " has no signature placeholder"
     open(os.path.join(out, name), "w").write(s.replace("__HLL_SIGNATURE__", sig))

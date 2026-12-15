@@ -4,8 +4,8 @@
 export const SEARCHES = {
   subto: { name: "Sub-To Lead Search", when: "Mondays, 6:44 AM", dashboard: "Sub-To Pipeline",
     pulls: {
-      web: { label: "Web and public-record search (listings, trustee-sale notices, probate citations)", cost: "free" },
-      batchdata_search: { label: "BatchData property search (expired, pre-foreclosure, inherited lists)", cost: "batchdata" },
+      web: { label: "Web and public-record search (expired listings, probate citations)", cost: "free" },
+      batchdata_search: { label: "BatchData property search (expired and inherited lists; pre-foreclosure moved to Possible Wraps Dec 15, 2026)", cost: "batchdata" },
       batchdata_enrich: { label: "BatchData skip trace and property lookup on each new lead (owner phone/email, loan, value)", cost: "batchdata" },
     },
     limits: { max_records: { label: "BatchData search results per run", def: 40, max: 200 }, max_enrich: { label: "Leads enriched per run", def: 30, max: 100 } } },
@@ -25,6 +25,8 @@ export const SEARCHES = {
       batchdata_enrich: { label: "BatchData lien and comps check on the best new parcels (about 2 pulls each)", cost: "batchdata", def: false },
     },
     limits: { max_enrich: { label: "Parcels checked with BatchData per run", def: 5, max: 50 } } },
+  wraps: { name: "North Texas foreclosure-list scan", when: "Mondays, 7:23 AM", dashboard: "Possible Wraps",
+    pulls: { web: { label: "County foreclosure notices, tax-sale and HOA-sale results (free public records)", cost: "free" } }, limits: {} },
   bids: { name: "Texas power-washing bid scan", when: "Daily except Saturday, 5:31 AM", dashboard: "Power-Washing Bid Leads",
     pulls: { web: { label: "Government bid sites and award notices", cost: "free" } }, limits: {} },
 };

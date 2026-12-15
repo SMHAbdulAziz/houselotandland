@@ -329,6 +329,7 @@ window.DealAdvisor = (function(){
     wholesale: {label:"Wholesale (Deal Desk)", stages:["Lead","Analyzing","Offer sent","Under contract","Marketing","Assigned","Closed","Dead"]},
     subto: {label:"Sub-To (take over the existing loan)", stages:["New","Contacted","Appointment","Offer sent","Under contract","Closed","Dead"]},
     creative: {label:"Creative finance (seller financing, JV, terms)", stages:["New lead","Contacted","Terms requested","Underwriting","Offer out","Under contract","Closed","Dead"]},
+    wraps: {label:"Possible Wraps (pre-foreclosure / tax-sale and HOA redemption, wrap or assign)", stages:["Found","Researching","Contacted","Offer out","Under contract","Assigned","Wrapped","Dead"]},
   };
   const MAX_TURNS = 24, MAX_STORED = 9000, MAX_FILE_TEXT = 16000;
   // Harvey's market value: FMV = county appraisal-district value ÷ 0.8. Shown beside BatchData's Est. value, never instead of it (same as fmvFromAppraised in js/hub-keys.js).
@@ -386,7 +387,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
 \`\`\`
 - "updates" keys must come from this list (use numbers for numeric fields): ${cfg.fields.map(f => f.key + (f.type === "number" ? " (number)" : f.type === "date" ? " (YYYY-MM-DD)" : f.options ? " (one of: " + f.options.join(" | ") + ")" : "")).join(", ")}.
 - "stage" must be one of: ${(cfg.stages || []).join(" | ")}.
-- "addTrack" may be "wholesale", "subto" or "creative" (not this dashboard's own track, "${cfg.track}"); it adds the property to that track in the back office so it appears on that dashboard too.
+- "addTrack" may be "wholesale", "subto", "creative" or "wraps" (not this dashboard's own track, "${cfg.track}"); it adds the property to that track in the back office so it appears on that dashboard too.
 - "email" saves a draft in Harvey's Gmail (it is never sent; he sends it himself). "to" holds plain email addresses (leave it empty if unknown); "body" is plain text, no Markdown, with the reference line and signature. Use it whenever he asks you to draft, write or prepare an email; show the email in your reply too. For several emails use "emails": [ {...}, {...} ].
 - Follow-up after a draft (Harvey's rule, Dec 6, 2026): whenever you propose a letter ("doc") or an email draft, the next touch is set automatically to one week after the draft date, so do not propose a different "nextTouch" with it and mention in your reply that the follow-up is set for ${weekOut()}.
 - "doc" creates a Google Doc in his Google Drive, ready to print: "title" includes the property and "(Ref HL-XXXXX)"; optional "label" is the short document type for the page footer (for example "Offer Letter", "Follow-up Letter"; the footer reads "HLLS | <label> - (Ref HL-XXXXX) | page N of M" and is added for you, so never write a footer in the body); "body" is the full document as plain text: exactly one blank line between paragraphs (and between the letterhead, date, recipient address, Re: line, greeting, each body paragraph, reference line and closing), no blank lines inside the letterhead or an address block, a list placed right after the line that introduces it, "• " or "1. " for list items, **bold** allowed (bold the company name and the Re: line in letters). Write the closing exactly as "Respectfully," then, on the very next lines with no blank line, "Harvey Searcy, President", "House Lot & Land Sales Co. LLC", "Phone: 214-702-1519"; the layout puts Harvey's handwritten signature between "Respectfully," and his name. Use it for letters, offers summaries, checklists or anything he wants printed or kept as a document. Show the text in your reply too.
@@ -977,8 +978,8 @@ If the deal record should change (corrected property facts, numbers, notes, stag
        The source dashboard writes deals.data.handoff (fields in a common shape + the chat) on the new track's hub deal.
        The target dashboard, once its sync has brought the deal in, fills only EMPTY fields (never overwrites Harvey's
        edits), appends the source notes once, and copies the chat only if that record has no Advisor chat of its own. */
-    const COLL = {subto:"leads", creative:"listings", desk:"deals", taxotc:"parcels"};
-    const APP_LABEL = {subto:"Sub-To Pipeline", creative:"Creative Finance Tracker", desk:"Wholesale Deal Desk", taxotc:"OTC Tax Parcel Finder"};
+    const COLL = {subto:"leads", creative:"listings", desk:"deals", taxotc:"parcels", wraps:"leads"};
+    const APP_LABEL = {subto:"Sub-To Pipeline", creative:"Creative Finance Tracker", desk:"Wholesale Deal Desk", taxotc:"OTC Tax Parcel Finder", wraps:"Possible Wraps"};
     const HANDOFF_SINCE = "2026-11-25";
     const numv = v => { const x = Number(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(x) && x !== 0 ? x : null; };
     const blank = v => v == null || v === 0 || (typeof v === "string" && !v.trim());
@@ -996,6 +997,9 @@ If the deal record should change (corrected property facts, numbers, notes, stag
           asking:numv(r.asking), value:numv(r.arv), appraised:numv(r.enrich && r.enrich.appraisedValue), owner:r.sellerName, phone:r.sellerPhone, email:r.sellerEmail, notes:r.notes};
       if(app === "taxotc") return {address:r.address, city:r.city, state:r.state, zip:r.zip, county:r.county, acres:numv(r.acres), asking:numv(r.price), appraised:numv(r.appraised), url:r.url,
           notes:[r.apn && "APN " + r.apn, r.notes].filter(Boolean).join("\n")};
+      if(app === "wraps") return {address:r.address, city:r.city, state:r.state || "TX", zip:r.zip, county:r.county, value:numv(r.value), owner:r.owner, phone:r.phone, mailing:r.mailing, url:r.url,
+          signal:{pre:"Pre-foreclosure", taxpre:"Tax sale pending", taxred:"Tax sale: in redemption", hoared:"HOA foreclosure: in redemption"}[r.kind] || "",
+          loan:{balance:numv(r.loanBalance), rate:numv(r.rate), pi:numv(r.payment)}, arrears:numv(r.arrears), saleDate:r.saleDate, notes:r.notes};
       return {};
     }
     function fromCommon(app, c, cur, fromLabel){
@@ -1020,14 +1024,20 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         set("asking", c.asking); set("arv", c.value); set("sellerName", c.owner); set("sellerPhone", c.phone); set("sellerEmail", c.email);
       }
       if(app === "taxotc"){ set("acres", c.acres ? String(c.acres) : ""); set("price", c.asking); set("url", c.url); }
+      if(app === "wraps"){
+        ["owner", "phone", "mailing", "url"].forEach(k => set(k, c[k])); set("value", c.value || c.asking);
+        if(c.loan){ set("loanBalance", c.loan.balance); set("payment", c.loan.pi); set("rate", c.loan.rate); }
+        set("arrears", c.arrears); set("saleDate", c.saleDate);
+        if(blank(cur.kind) && /pre-?foreclosure/i.test(c.signal || "")) p.kind = "pre";
+      }
       if(app !== "desk" && c.appraised && blank(cur.appraised)){ p.appraised = c.appraised; p.fmv = fmv(c.appraised); }
       const l = c.loan || {}, rate = l.rate ? (l.rate < 1 ? (l.rate * 100).toFixed(2) : l.rate) + "%" : "";
       const extra = [
         app !== "subto" && c.signal && "Signal: " + c.signal,
-        app !== "subto" && c.mailing && "Owner mailing address: " + c.mailing,
+        app !== "subto" && app !== "wraps" && c.mailing && "Owner mailing address: " + c.mailing,
         app === "creative" && c.value && "Market value / ARV used there: " + money0(c.value),
         app !== "subto" && c.rent && "Market rent used there: " + money0(c.rent) + "/mo",
-        app !== "subto" && (l.balance || l.pi) && `Existing loan: balance ${money0(l.balance) || "unknown"}, rate ${rate || "unknown"}, P&I ${money0(l.pi) || "unknown"}/mo`,
+        app !== "subto" && app !== "wraps" && (l.balance || l.pi) && `Existing loan: balance ${money0(l.balance) || "unknown"}, rate ${rate || "unknown"}, P&I ${money0(l.pi) || "unknown"}/mo`,
       ].filter(Boolean);
       const body = [String(c.notes || "").trim(), ...extra].filter(Boolean).join("\n");
       const curN = String(cur.notes || "");
