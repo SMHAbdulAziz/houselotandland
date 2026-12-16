@@ -700,6 +700,7 @@ export async function officeCall(env, u, m, url, b = {}, request = null) {
       }
       if ("mail_address" in b) { // printed at the bottom of owner emails (CAN-SPAM)
         const v = clean(b.mail_address, 200) || "";
+        if (/oxbow/i.test(v)) return json({ error: "That address is never used for HLLS. Use 400 N. Ervay St #130131, Dallas, TX 75313." }, 400); // Harvey, Dec 16, 2026
         await db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('mail_address', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(v, t).run();
       }
       return json({ ok: true });

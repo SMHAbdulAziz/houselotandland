@@ -537,7 +537,7 @@ function ownerEmailSection(p, ds, contacts) {
       <label id="oeLateWrap">Late owner's name<input name="late" value="${esc(owner ? owner.name || "" : (!heir || !/heir|executor|spouse/.test(heir.role || "") ? (heir && heir.name) || "" : ""))}" placeholder="As on the county records"></label>
       <label class="wide">Subject<input name="subject"></label>
       <label class="wide">Message<textarea name="body" rows="16" style="font-family:inherit"></textarea></label>
-      <label class="wide" id="oeAddrWrap" hidden>Your mailing address (required at the bottom of marketing emails; saved for next time)<input name="mail" placeholder="1030 Oxbow Lane, Dallas, TX 75241"></label>
+      <label class="wide" id="oeAddrWrap" hidden>Your mailing address (required at the bottom of marketing emails; saved for next time)<input name="mail" placeholder="400 N. Ervay St #130131, Dallas, TX 75313"></label>
       <div class="wide acts"><button class="btn gold" type="button" id="oeGmail">Open draft in Gmail</button><button class="btn" type="button" id="oeCopy">Copy text</button><span class="hint" id="oeMsg"></span></div>
       <div class="wide" id="oeTextWrap" style="border-top:1px solid var(--line, #e3e8ef);padding-top:10px;margin-top:4px">
         <div class="acts"><b>Or text the matching short version</b><span class="hint">Only to contacts with text consent on file; sends from the business phone inside texting hours</span></div>
