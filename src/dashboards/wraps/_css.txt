@@ -77,3 +77,9 @@ textarea{min-height:70px;resize:vertical}
 .pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:.88rem;z-index:30}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--accent)}}
+
+.facts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.84rem;color:var(--muted)}
+.facts b{color:var(--ink,inherit);font-weight:600}
+.facts .warn{color:#b3261e}
+.det{border-top:1px solid var(--line);padding-top:8px}
+.det .detbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}

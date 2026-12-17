@@ -167,7 +167,7 @@ async function checkParcel(id,btn){
   const patch={updated:new Date().toISOString()};const now=patch.updated;
   try{
     const input={property_street:r.address,property_state:st};if(r.city)input.property_city=r.city;if(hubZip5(r.zip))input.property_zip=hubZip5(r.zip);
-    const res=bdParse(await mcpRef.callTool(BD,"lookup_property",input));const p=(res&&(res.property||res))||{};
+    const A={address:r.address,city:r.city||"",state:st,zip:hubZip5(r.zip)||""};const lr=await DealAdvisor.bd.lookup(mcpRef,A,{app:"taxotc"});const p=lr.prop||{};
     if(p.address||p.building||p.valuation||p.assessment||p.lot){
       const a=p.address||{},g=p.general||{},lot=p.lot||{},b=p.building||{},as=p.assessment||{},ol=p.openLien||{};
       const fill=(k,v)=>{if(v!=null&&v!==""&&(r[k]==null||r[k]===""))patch[k]=v};
@@ -189,11 +189,13 @@ async function checkParcel(id,btn){
     if(r.city||patch.city)cin.subject_property_city=r.city||patch.city;if(hubZip5(r.zip||patch.zip))cin.subject_property_zip=hubZip5(r.zip||patch.zip);
     if(landish){cin.use_area=false;cin.use_bedrooms=false;cin.use_lot_size=true;cin.min_lot_size_percent=-50;cin.max_lot_size_percent=100}
     try{const cr=bdParse(await mcpRef.callTool(BD,"comparable_property_preview",cin));const c=compsFrom(cr||{});
+      // Keep the whole comps answer and every comp property it named (bd_raw), so they are never bought twice.
+      DealAdvisor.bd.save(mcpRef,{...A,zip:hubZip5(r.zip||patch.zip)||A.zip},"comps","comparable_property_preview","taxotc",{input:cin,answer:cr}).catch(()=>{});DealAdvisor.bd.saveProps(mcpRef,cr,"comparable_property_preview","taxotc").catch(()=>{});
       patch.comps={...c,at:now,months:+bb.compMonths||12,miles:+bb.compMiles||1,land:landish};if(!c.found)patch.comps.error="The comps result came back in a shape this page couldn't read; ask Claude in chat to check it."}
     catch(e){patch.comps={count:null,at:now,error:bdErr(e)}}
     await col.doc(id).update(patch);
     if(patch.appraised&&dbRef){try{const h=await dbRef.doc("hubmap/"+id).get();if(h.exists&&h.data().hubPid)await DealAdvisor.saveAppraised(mcpRef,h.data().hubPid,patch.appraised,"BatchData (appraisal district)")}catch(_){}}
-    const s=score({...r,...patch});toast(`Checked: ${VERDICT[s.verdict]}.`);
+    const s=score({...r,...patch});toast(`Checked: ${VERDICT[s.verdict]}.${lr.cached?" Property data came from a saved BatchData answer (no lookup credit).":""}`);
   }catch(e){toast(bdErr(e))}
   btn.disabled=false;btn.textContent=t0;
 }

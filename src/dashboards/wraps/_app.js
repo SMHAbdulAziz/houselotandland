@@ -99,6 +99,7 @@ function render(){
   if(!listPager)listPager=makePager("listPager","hll_wraps_rows",render,"");
   const shown=listPager.slice(vis);
   $("list").innerHTML=vis.length?shown.map(x=>card(x.r,x.s,x.c)).join(""):`<div class="empty">${rows.length?"No leads match this filter.":"No leads yet. Tap “Find leads” to scan the county foreclosure lists, or “+ Add lead” to enter one."}</div>`;
+  shown.forEach(x=>{if(openDet.has(x.r.id))loadDet(x.r.id)});
 }
 function card(r,s,c){
   const today=ymd(new Date());
@@ -111,9 +112,10 @@ function card(r,s,c){
       <div class="pills"><span class="kindtag">${esc(SHORT[r.kind]||"Kind?")}</span><span class="verdict ${s.verdict}">${VERDICT[s.verdict]}</span><span class="pill st">${esc(r.stage||"Found")}</span></div>
     </div>
     ${ck}
+    ${facts(r)}
     <div class="tests">${s.tests.map(t=>`<span class="t ${t.st}" title="${esc(t.why||"")}">${t.st==="pass"?"✓":t.st==="fail"?"✗":t.st==="near"?"≈":"?"} ${esc(t.label)}</span>`).join("")}</div>
     <div class="math">
-      <div>Take the deed: ${s.red.amt!=null?`redemption <b>${usd(s.red.amt)}</b> + `:""}${s.cure?`cure <b>${usd(s.cure)}</b> (arrears/taxes/HOA) + `:""}closing ${usd(bb.closing)}${s.cash?` + seller ${usd(s.cash)}`:""}${s.repairs?` + repairs ${usd(s.repairs)}`:""} = <b>${usd(s.entry)}</b>${s.bal!=null?` · existing loan ${usd(s.bal)}${s.pmt!=null?` at ${usd(s.pmt)}/mo`:""}${r.rate?` (${esc(r.rate)}%)`:""}`:""}</div>
+      <div>Take the deed: ${s.red.amt!=null?`redemption <b>${usd(s.red.amt)}</b> + `:""}${s.cure?`cure <b>${usd(s.cure)}</b> (arrears/taxes/HOA) + `:""}closing ${usd(bb.closing)}${s.cash?` + seller ${usd(s.cash)}`:""}${s.repairs?` + repairs ${usd(s.repairs)}`:""} = <b>${usd(s.entry)}</b>${s.bal!=null?` · existing loan ${usd(s.bal)}${s.pmt!=null?` at ${usd(s.pmt)}/mo`:""}${pctRate(r.rate)!=null?` (${esc(pctRate(r.rate))}%)`:""}`:""}</div>
       ${s.red.how?`<div class="note" style="margin:0">Redemption: ${esc(s.red.how)}</div>`:""}
       ${W?`<div>Wrap: price <b>${usd(W.P)}</b>, buyer puts <b>${usd(W.down)}</b> down, you carry ${usd(W.note)} at ${bb.wrapRate}% / ${bb.wrapYears} yrs = <b>${usd(W.bp)}/mo</b> to you − ${usd(s.pmt||0)} loan = <b>${usd(W.spread)}/mo</b> spread · ${W.atClose>=0?`you keep ${usd(W.atClose)} at closing`:`you bring ${usd(-W.atClose)} at closing`}</div>`:""}
       ${A&&s.value!=null?`<div>Assign: end buyer brings <b>${usd(A.buyerCash)}</b> (your costs + ${usd(A.fee)} fee)${s.bal?" and takes over the loan":""} · value ${usd(s.value)}, equity after costs <b>${usd(s.equity)}</b></div>`:""}
@@ -121,7 +123,8 @@ function card(r,s,c){
     ${r.kind==="taxred"||r.kind==="hoared"?`<p class="warnbox">Redemption lead: only the former owner (or their heirs) can redeem. Buy their redemption right with a deed from them, then pay the redemption through a title company before the deadline. Confirm the payoff and the deadline with the buyer at the sale and with title.</p>`:""}
     ${r.next?`<p class="next ${r.date&&r.date<today&&!["Assigned","Wrapped","Dead"].includes(r.stage)?"due":""}"><strong>Next:</strong> ${esc(r.next)}${r.date?` · ${esc(r.date)}`:""}</p>`:r.date?`<p class="next ${r.date<today?"due":""}"><strong>Next touch:</strong> ${esc(r.date)}</p>`:""}
     ${r.notes?`<p class="note">${esc(String(r.notes).slice(0,600))}${String(r.notes).length>600?"…":""}</p>`:""}
-    <div class="acts">${readOnly?"":`<button type="button" data-edit="${r.id}">Edit</button>`}<button type="button" data-advise="${r.id}">✦ Deal Advisor</button>${readOnly?"":`<button type="button" data-look="${r.id}" title="1 BatchData property lookup: loan balance and payment, value, owner and mailing address">Look up</button><button type="button" data-skip="${r.id}" title="1 BatchData skip trace: owner phones and emails. Call or text only with recorded consent.">Skip trace owner</button>`}${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Notice / record ↗</a>`:""}${r.county?`<a href="${esc(countyLink(r.county))}" target="_blank" rel="noopener">${esc(r.county)} records ↗</a>`:""}</div>
+    <div class="acts">${readOnly?"":`<button type="button" data-edit="${r.id}">Edit</button>`}<button type="button" data-det="${r.id}" aria-expanded="${openDet.has(r.id)}">${openDet.has(r.id)?"Hide details":"Property details"}</button><button type="button" data-advise="${r.id}">✦ Deal Advisor</button>${readOnly?"":`<button type="button" data-look="${r.id}" title="Uses the saved BatchData answer when there is one (free); otherwise 1 lookup credit. Everything returned is kept.">${r.bd?"Look up (saved)":"Look up"}</button><button type="button" data-skip="${r.id}" title="Uses a saved skip trace when there is one (free); otherwise 1 credit. Call or text only with recorded consent.">${r.contacts?"Contacts (saved)":"Skip trace owner"}</button>`}${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Notice / record ↗</a>`:""}${r.county?`<a href="${esc(countyLink(r.county))}" target="_blank" rel="noopener">${esc(r.county)} records ↗</a>`:""}</div>
+    ${detHtml(r)}
   </article>`;
 }
 function countyLink(c){const m={dallas:"https://dallas.tx.publicsearch.us/",tarrant:"https://tarrant.tx.publicsearch.us/",collin:"https://collin.tx.publicsearch.us/",denton:"https://denton.tx.publicsearch.us/"};
@@ -133,12 +136,15 @@ document.addEventListener("click",e=>{
   const ad=e.target.closest("[data-advise]");if(ad&&advisor){advSel=ad.dataset.advise;advisor.open(advSel);return}
   const lk=e.target.closest("[data-look]");if(lk){lookUp(lk.dataset.look,lk);return}
   const sk=e.target.closest("[data-skip]");if(sk){skipTrace(sk.dataset.skip,sk);return}
+  const dt=e.target.closest("[data-det]");if(dt){const id=dt.dataset.det;openDet.has(id)?openDet.delete(id):openDet.add(id);render();return}
+  const rl=e.target.closest("[data-relook]");if(rl){if(rl.dataset.armed){lookUp(rl.dataset.relook,rl,true)}else{rl.dataset.armed="1";rl.textContent="Tap again to spend 1 credit";setTimeout(()=>{delete rl.dataset.armed;rl.textContent="Refresh from BatchData (1 credit)"},3000)}return}
+  const rs=e.target.closest("[data-reskip]");if(rs){if(rs.dataset.armed){skipTrace(rs.dataset.reskip,rs,true)}else{rs.dataset.armed="1";rs.textContent="Tap again to spend 1 credit";setTimeout(()=>{delete rs.dataset.armed;rs.textContent="New skip trace (1 credit)"},3000)}return}
 });
 ["kindF","countyF"].forEach(id=>$(id).addEventListener("change",()=>{listPager&&listPager.reset();render()}));
 $("listSearch").addEventListener("input",()=>{listPager&&listPager.reset();render()});
 
 /* ---------- add / edit ---------- */
-const F=["kind","stage","address","city","zip","county","owner","mailing","phone","homestead","saleDate","deedRecorded","lender","value","repairs","loanBalance","payment","rate","arrears","taxesOwed","hoaOwed","bid","redeem","cashToSeller","date","next","docNo","url","notes"];
+const F=["kind","stage","address","city","zip","county","owner","mailing","phone","email","homestead","saleDate","deedRecorded","lender","value","repairs","loanBalance","payment","rate","arrears","taxesOwed","hoaOwed","bid","redeem","cashToSeller","date","next","docNo","url","notes"];
 const NUMF=new Set(["value","repairs","loanBalance","payment","rate","arrears","taxesOwed","hoaOwed","bid","redeem","cashToSeller"]);
 function openSheet(r){
   editing=r||null;$("formTitle").textContent=r?"Edit lead":"Add lead";$("delBtn").hidden=!r;
@@ -175,52 +181,98 @@ function bdErr(e){const c=e&&e.code;
   return "BatchData lookup failed. Try again.";}
 async function mcp(){if(!mcpRef)mcpRef=await window.claude.use("mcp").catch(()=>null);return mcpRef}
 function addrInput(r,pre){const o={};o[pre+"street"]=r.address;o[pre+"state"]="TX";if(r.city)o[pre+"city"]=r.city;if(hubZip5(r.zip))o[pre+"zip"]=hubZip5(r.zip);return o}
-async function lookUp(id,btn){
+// Every BatchData answer is kept whole in the back office store (DealAdvisor.bd, D1 table bd_raw) and read from there first:
+// a property that was already looked up, searched or traced (on any dashboard or by a scheduled search) costs nothing again.
+const BDS=()=>window.DealAdvisor&&DealAdvisor.bd;
+const addrOf=r=>({address:r.address,city:r.city||"",state:"TX",zip:hubZip5(r.zip)||""});
+const pctRate=v=>{const n=num(v);return n==null?null:n>0&&n<1?+(n*100).toFixed(3):n};
+function lookPatch(r,p){
+  const B=BDS(),s=B.summary(p),patch={},fill=(k,v)=>{if(v!=null&&v!==""&&(r[k]==null||r[k]===""))patch[k]=v};
+  fill("zip",s.zip);fill("county",s.county);fill("city",p.address&&p.address.city);
+  fill("value",s.estimatedValue);fill("loanBalance",s.loanBalance);fill("payment",s.loanPayment);fill("rate",s.loanRate);fill("lender",s.lender);
+  fill("owner",s.owner);fill("mailing",s.mailing);fill("beds",s.beds);fill("baths",s.baths);fill("sqft",s.sqft);fill("yearBuilt",s.yearBuilt);fill("acres",s.acres);
+  fill("apn",s.apn);fill("legal",s.legal);fill("countyValue",s.appraised);fill("fmv",s.fmv);
+  if(r.kind==="pre")fill("saleDate",s.auctionDate);
+  if(/^https:\/\//.test(s.listingUrl))fill("url",s.listingUrl);
+  if(p.owner&&p.owner.ownerOccupied===true&&!r.homestead)patch.homestead="yes";
+  return{patch,summary:s};
+}
+async function lookUp(id,btn,refresh){
   const r=rows.find(x=>x.id===id);if(!r)return;
   if(readOnly||!col){toast("You have view-only access here.");return}
   if(!r.address||!(r.city||r.zip)){toast("Add the street address and a city or ZIP first.");openSheet(r);return}
-  const m=await mcp();if(!m){toast("BatchData isn't available in this view. Open the dashboard in claude.ai.");return}
-  const t0=btn.textContent;btn.disabled=true;btn.textContent="Looking up…";
+  const m=await mcp();if(!m||!BDS()){toast("BatchData isn't available in this view. Open the dashboard in claude.ai.");return}
+  const t0=btn.textContent;btn.disabled=true;btn.textContent=refresh?"Refreshing…":"Looking up…";
   try{
-    const res=bdParse(await m.callTool(BD,"lookup_property",addrInput(r,"property_")));const p=(res&&(res.property||res))||{};
-    const now=new Date().toISOString(),patch={updated:now},fill=(k,v)=>{if(v!=null&&v!==""&&(r[k]==null||r[k]===""))patch[k]=v};
-    if(p.address||p.valuation||p.openLien||p.owner){
-      const a=p.address||{},ol=p.openLien||{},o=p.owner||{},as=p.assessment||{},b=p.building||{};
-      fill("zip",a.zip);fill("county",a.county);fill("city",a.city);
-      fill("value",p.valuation&&p.valuation.estimatedValue);
-      fill("loanBalance",ol.totalOpenLienBalance);
-      const mort=(Array.isArray(ol.mortgages)?ol.mortgages:[])[0]||{};
-      fill("payment",mort.estimatedPaymentAmount||mort.monthlyPayment);fill("rate",mort.interestRate||mort.estimatedInterestRate);fill("lender",mort.lenderName);
-      fill("owner",o.fullName||(Array.isArray(o.names)&&o.names[0]&&o.names[0].full));
-      const ma=o.mailingAddress||{};fill("mailing",[ma.street,ma.city,[ma.state,ma.zip].filter(Boolean).join(" ")].filter(Boolean).join(", "));
-      if(o.ownerOccupied===true&&!r.homestead)patch.homestead="yes";
-      patch.enrich={at:now,estimatedValue:num(p.valuation&&p.valuation.estimatedValue),equityPercent:num(p.valuation&&p.valuation.equityPercent),lienCount:ol.totalOpenLienCount??null,
-        appraised:as.totalMarketValue||as.totalAssessedValue||null,yearBuilt:b.yearBuilt||null,sqft:b.totalBuildingAreaSquareFeet||b.livingAreaSquareFeet||null,
-        preforeclosure:!!(p.quickLists&&p.quickLists.preforeclosure),taxDefault:!!(p.quickLists&&p.quickLists.taxDefault),ownerOccupied:o.ownerOccupied??null};
-      if(patch.enrich.appraised&&dbRef){try{const h=await dbRef.doc("hubmap/"+id).get();if(h.exists&&h.data().hubPid)await DealAdvisor.saveAppraised(m,h.data().hubPid,patch.enrich.appraised,"BatchData (appraisal district)")}catch(_){}}
-    } else patch.enrich={at:now,error:"BatchData has no record at that address."};
-    await col.doc(id).update(patch);
-    toast(patch.enrich.error?patch.enrich.error:`Looked up: ${VERDICT[size({...r,...patch}).verdict]}.`);
+    const res=await BDS().lookup(m,addrOf(r),{app:"wraps",refresh:!!refresh});
+    const now=new Date().toISOString();
+    if(!res.prop){await col.doc(id).update({enrich:{at:now,error:"BatchData has no record at that address."},updated:now});toast("BatchData has no record at that address.");}
+    else{
+      const {patch,summary}=lookPatch(r,res.prop);
+      patch.bd={...summary,at:res.at,tool:res.tool||"lookup_property"};patch.enrich={at:res.at,estimatedValue:summary.estimatedValue,equityPercent:summary.equityPercent,lienCount:summary.lienCount,appraised:summary.appraised};
+      patch.updated=now;await col.doc(id).update(patch);
+      if(summary.appraised&&dbRef){try{const h=await dbRef.doc("hubmap/"+id).get();if(h.exists&&h.data().hubPid)await DealAdvisor.saveAppraised(m,h.data().hubPid,summary.appraised,"BatchData (appraisal district)")}catch(_){}}
+      toast(res.cached?`Used the BatchData answer saved ${when(res.at)}: no credit spent.`:`Looked up and saved: ${VERDICT[size({...r,...patch}).verdict]}.`);
+      delete detCache[id];openDet.add(id);render();
+    }
   }catch(e){toast(bdErr(e))}
   btn.disabled=false;btn.textContent=t0;
 }
-async function skipTrace(id,btn){
+async function skipTrace(id,btn,refresh){
   const r=rows.find(x=>x.id===id);if(!r)return;
   if(readOnly||!col){toast("You have view-only access here.");return}
   if(!r.address||!(r.city||r.zip)){toast("Add the street address and a city or ZIP first.");openSheet(r);return}
-  const m=await mcp();if(!m){toast("BatchData isn't available in this view. Open the dashboard in claude.ai.");return}
+  const m=await mcp();if(!m||!BDS()){toast("BatchData isn't available in this view. Open the dashboard in claude.ai.");return}
   const t0=btn.textContent;btn.disabled=true;btn.textContent="Tracing…";
   try{
-    const res=bdParse(await m.callTool(BD,"skip_trace_property",addrInput(r,"property_")));
-    const people=[];const walk=(o,d=0)=>{if(!o||typeof o!=="object"||d>5)return;if(Array.isArray(o.phoneNumbers)||Array.isArray(o.phones)||Array.isArray(o.emails))people.push(o);for(const v of Object.values(o))if(v&&typeof v==="object")walk(v,d+1)};walk(res);
-    const lines=people.slice(0,4).map(p=>{const nm=(p.name&&(p.name.full||[p.name.first,p.name.last].filter(Boolean).join(" ")))||p.fullName||"";
-      const ph=(p.phoneNumbers||p.phones||[]).slice(0,3).map(x=>(x.number||x.phone||x)+(x.dnc?" (DNC)":"")+(x.type?` ${x.type}`:"")).join(", ");
-      const em=(p.emails||[]).slice(0,2).map(x=>x.email||x).join(", ");return [nm,ph&&"phones "+ph,em&&"emails "+em].filter(Boolean).join(" · ")}).filter(Boolean);
-    const note=`[${ymd(new Date())} Skip trace] ${lines.length?lines.join(" | "):"no contacts found"}. Call or text only with recorded consent; mail first.`;
-    await col.doc(id).update({notes:(r.notes?String(r.notes).trimEnd()+"\n\n":"")+note,updated:new Date().toISOString()});
-    toast(lines.length?"Contacts saved to notes.":"No contacts found.");
+    const res=await BDS().skip(m,addrOf(r),{app:"wraps",refresh:!!refresh});
+    const ps=res.st?BDS().persons(res.st):[];
+    const patch={contacts:{at:res.at||new Date().toISOString(),persons:ps.slice(0,8)},updated:new Date().toISOString()};
+    const own=ps.find(p=>p.owner)||ps[0];
+    if(ps.some(p=>p.owner&&p.litigator))patch.litigator=true;
+    if(own&&!own.litigator){const ok=own.phones.find(p=>!p.dnc&&!p.tcpa&&p.reachable!==false);if(ok&&!r.phone)patch.phone=ok.number;if(own.emails[0]&&!r.email)patch.email=own.emails[0];}
+    await col.doc(id).update(patch);
+    toast(res.cached?`Used the skip trace saved ${when(res.at)}: no credit spent.`:ps.length?`Found ${ps.length} ${ps.length===1?"person":"people"}; saved.`:"No contacts found (answer saved).");
+    delete detCache[id];openDet.add(id);render();
   }catch(e){toast(bdErr(e))}
   btn.disabled=false;btn.textContent=t0;
+}
+/* ---------- property details (everything saved, no credit) ---------- */
+const openDet=new Set(),detCache={};
+async function loadDet(id){
+  const r=rows.find(x=>x.id===id),box=document.getElementById("det-"+id);if(!r||!box)return;
+  const B=BDS();
+  if(detCache[id]){box.querySelector(".detbody").innerHTML=recordFacts(r)+(B?B.panel(detCache[id].p,detCache[id].st,{head:detCache[id].head}):"");return}
+  const m=await mcp();let p=null,st=null,pAt="",sAt="",pTool="";
+  if(m&&B&&r.address){try{const a=await B.latest(m,addrOf(r),"property");if(a){p=a.data;pAt=a.at;pTool=a.tool}}catch(_){}
+    try{const b=await B.latest(m,addrOf(r),"skiptrace");if(b){st=b.data;sAt=b.at}}catch(_){}}
+  const head=[pAt&&`BatchData property data saved ${esc(when(pAt))}${pTool&&pTool!=="lookup_property"?` (from ${esc(pTool.replace(/_/g," "))})`:""}`,sAt&&`skip trace saved ${esc(when(sAt))}`].filter(Boolean).join(" · ")||(m?"No BatchData answer is saved for this address yet.":"Open the dashboard in claude.ai to load saved BatchData answers.");
+  detCache[id]={p,st,head};
+  const box2=document.getElementById("det-"+id);if(box2)box2.querySelector(".detbody").innerHTML=recordFacts(r)+(B?B.panel(p,st,{head}):"");
+}
+function recordFacts(r){
+  const L=[];const add=(k,v)=>{if(v!=null&&v!=="")L.push(`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`)};
+  add("County record",r.countyNote);add("County value",r.countyValue!=null?`${usd(r.countyValue)}${r.fmv?` · FMV ${usd(r.fmv)}`:""}`:"");add("Legal",r.legal);add("Land use",r.landUse);
+  add("Flood",r.flood&&(r.flood.zone?`Zone ${r.flood.zone}${r.flood.sfha?" (flood hazard area)":""}`:""));add("Owner of record",r.ownerOfRecord);add("Mailing",r.mailing);
+  add("Phone",r.phone);add("Email",r.email);add("Listing",[r.listingStatus,r.listPrice!=null?usd(r.listPrice):"",r.dom!=null?`${r.dom} days on market`:""].filter(Boolean).join(" · "));
+  add("Escrow (taxes)",r.escrow!=null?usd(r.escrow)+"/mo":"");add("Source",[r.source,r.foundAt&&("found "+when(r.foundAt))].filter(Boolean).join(", "));
+  return L.length?`<section class="bdp-sec"><h4>On this lead</h4><dl class="bdp-dl">${L.join("")}</dl></section>`:"";
+}
+function facts(r){
+  const b=r.bd||{},f=[];const put=(h)=>{if(h)f.push(h)};
+  const bb=[r.beds!=null&&`${r.beds} bd`,r.baths!=null&&`${r.baths} ba`,r.sqft&&`${Number(r.sqft).toLocaleString()} sq ft`,r.yearBuilt&&`built ${r.yearBuilt}`,r.acres&&`${r.acres} ac`].filter(Boolean).join(" / ");put(bb&&`<span>${esc(bb)}</span>`);
+  if(b.estimatedValue!=null)put(`<span>Est. value <b>${usd(b.estimatedValue)}</b>${b.equityPercent!=null?` · equity ${b.equityPercent}%`:""}</span>`);
+  const cv=r.countyValue??b.appraised;if(cv)put(`<span>County <b>${usd(cv)}</b> · FMV ${usd(r.fmv||b.fmv||DealAdvisor.fmv(cv))}</span>`);
+  if(r.lender||r.loanBalance!=null)put(`<span>Loan ${esc(r.lender||"")} ${usd(num(r.loanBalance))}${pctRate(r.rate)!=null?` @ ${pctRate(r.rate)}%`:""}</span>`);
+  if(b.ownerOccupied===false||r.homestead==="no")put(`<span>Absentee owner</span>`);else if(b.ownerOccupied===true||r.homestead==="yes")put(`<span>Owner lives there</span>`);
+  if(r.phone)put(`<span>☎ ${esc(r.phone)}</span>`);if(r.email)put(`<span>✉ ${esc(r.email)}</span>`);if(r.litigator)put(`<span class="warn">TCPA litigator: mail only</span>`);
+  if(r.flood&&r.flood.zone)put(`<span${r.flood.sfha?' class="warn"':""}>Flood zone ${esc(r.flood.zone)}</span>`);
+  if(r.listingStatus)put(`<span>${esc(r.listingStatus)}${r.listPrice?` ${usd(r.listPrice)}`:""}</span>`);
+  return f.length?`<div class="facts">${f.join("")}</div>`:"";
+}
+function detHtml(r){
+  if(!openDet.has(r.id))return"";
+  return `<div class="det" id="det-${esc(r.id)}"><div class="detbar">${readOnly?"":`<button type="button" data-relook="${esc(r.id)}" title="Spends 1 BatchData credit and saves the new answer beside the old one">Refresh from BatchData (1 credit)</button><button type="button" data-reskip="${esc(r.id)}" title="Spends 1 BatchData credit">New skip trace (1 credit)</button>`}</div><div class="detbody"><p class="note">Loading saved data…</p></div></div>`;
 }
 
 /* ---------- deal rules ---------- */
@@ -309,6 +361,7 @@ var advisor=window.DealAdvisor?DealAdvisor.mount({
 }):null;
 
 /* ---------- start ---------- */
+if(window.DealAdvisor&&DealAdvisor.bd)DealAdvisor.bd.css();
 renderBB();render();
 (async()=>{
   const db=window.claude?await window.claude.use("db"):null;

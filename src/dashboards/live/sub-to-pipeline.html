@@ -298,6 +298,7 @@ label.inline input{width:auto}
         </div>
         <span class="hint" id="saveState"></span>
         <div class="hint" id="enrichState" aria-live="polite"></div>
+        <details class="bdp-all" id="bdAll" hidden><summary>Everything saved from BatchData for this property</summary><div id="bdAllBody"></div></details>
       </aside>
     </form>
   </section>
@@ -538,6 +539,9 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       return S.sample;
     }
     async function getMcp(){ if(S.mcp) return S.mcp; try{ S.mcp = cfg.getMcp ? await cfg.getMcp() : await window.claude.use("mcp"); }catch(_){ S.mcp = null; } return S.mcp; }
+    // Move BatchData answers a scheduled search left in this dashboard's db into the shared store (bd_raw). Quiet; retries while the page loads.
+    (function flushSoon(tries){ setTimeout(async () => { const d = cfg.getDb && cfg.getDb(); if(!d){ if(tries > 0) flushSoon(tries - 1); return; }
+      try{ const m = await getMcp(); if(m) await flushLocal(d, m); }catch(_){ } }, 9000); })(6);
     const rowsOf = r => { let p = r && r.payload; if(typeof p === "string"){ try{ p = JSON.parse(p); }catch(_){ return []; } }
       const a = Array.isArray(p) ? p : (p && (p.result || p.results)) || []; if(Array.isArray(a) && a[0] && Array.isArray(a[0].results)) return a[0].results;
       return Array.isArray(a) ? a.filter(x => x && typeof x === "object" && !("success" in x && "meta" in x)) : []; };
@@ -1118,7 +1122,198 @@ If the deal record should change (corrected property facts, numbers, notes, stag
 
     return { open, close, refresh: () => { if(!panel.hidden) sync(); }, get isOpen(){ return !panel.hidden; } };
   }
-  return { mount, md, splitReply, fmv, FMV_RATIO, saveAppraised };
+  /* ---------- BatchData store (Dec 17, 2026) ----------
+     Harvey: "If I'm paying a flat rate on a BatchData query, I want to retain all of the information received before it's sorted/filtered
+     for each property. I shouldn't have to pay twice for information I've already gotten."
+     Every answer is saved whole in D1 table bd_raw (src/bd_raw.sql), keyed by the master-list address key (propertyKey in js/hub-keys.js),
+     before any dashboard picks fields out of it. lookup()/skip() read the store first and only spend a credit when nothing is saved or
+     Harvey taps Refresh. saveProps() keeps every record of a search or comps page, including the ones a filter throws away.
+     panel() shows everything that was received, grouped, with the full answer underneath. */
+  const BDN = "BatchData";
+  const SFX = {street:"st",st:"st",drive:"dr",dr:"dr",road:"rd",rd:"rd",avenue:"ave",ave:"ave",av:"ave",lane:"ln",ln:"ln",boulevard:"blvd",blvd:"blvd",court:"ct",ct:"ct",
+    place:"pl",pl:"pl",highway:"hwy",hwy:"hwy",parkway:"pkwy",pkwy:"pkwy",trail:"trl",trl:"trl",circle:"cir",cir:"cir",terrace:"ter",ter:"ter",way:"way",freeway:"fwy",fwy:"fwy",
+    expressway:"expy",expy:"expy","farm-to-market":"fm","farm to market":"fm",fm:"fm",business:"bus",bus:"bus",bnd:"bnd",bend:"bnd",north:"n",south:"s",east:"e",west:"w",
+    n:"n",s:"s",e:"e",w:"w",northeast:"ne",northwest:"nw",southeast:"se",southwest:"sw"};
+  const STNAMES = {alabama:"AL",alaska:"AK",arizona:"AZ",arkansas:"AR",california:"CA",colorado:"CO",connecticut:"CT",delaware:"DE","district of columbia":"DC",florida:"FL",georgia:"GA",
+    hawaii:"HI",idaho:"ID",illinois:"IL",indiana:"IN",iowa:"IA",kansas:"KS",kentucky:"KY",louisiana:"LA",maine:"ME",maryland:"MD",massachusetts:"MA",michigan:"MI",minnesota:"MN",
+    mississippi:"MS",missouri:"MO",montana:"MT",nebraska:"NE",nevada:"NV","new hampshire":"NH","new jersey":"NJ","new mexico":"NM","new york":"NY","north carolina":"NC",
+    "north dakota":"ND",ohio:"OH",oklahoma:"OK",oregon:"OR",pennsylvania:"PA","rhode island":"RI","south carolina":"SC","south dakota":"SD",tennessee:"TN",texas:"TX",utah:"UT",
+    vermont:"VT",virginia:"VA",washington:"WA","west virginia":"WV",wisconsin:"WI",wyoming:"WY","puerto rico":"PR"};
+  // Same rules as js/hub-keys.js (normStreet, zip5, propertyKey). Keep them identical.
+  function normStreet(s){ let t = String(s || "").toLowerCase().replace(/farm[\s-]+to[\s-]+market(\s+road)?/g, "fm").replace(/[.,#]/g, " ");
+    t = t.replace(/\b(apt|unit|suite|ste|lot|space|spc)\b.*$/, ""); return t.split(/\s+/).filter(Boolean).map(w => SFX[w] || w).join(" ").trim(); }
+  const zip5 = z => { const m = String(z || "").match(/\b(\d{5})(?:-\d{4})?\b/); return m ? m[1] : ""; };
+  const normSt = s => { const t = String(s || "").trim(); if(!t) return ""; if(/^[A-Za-z]{2}$/.test(t)) return t.toUpperCase(); return STNAMES[t.toLowerCase()] || ""; };
+  function bdKey(a){ a = a || {}; const st = normStreet(a.address || a.street); if(!/^\d/.test(st)) return "";
+    if(zip5(a.zip)) return `${st}|${zip5(a.zip)}`;
+    const c = String(a.city || "").toLowerCase().replace(/[^a-z ]/g, "").trim(); if(!c) return "";
+    const s2 = normSt(a.state); return `${st}|${c}${s2 && s2 !== "TX" ? "|" + s2.toLowerCase() : ""}`; }
+  const bdParse = r => { const p = r && r.payload; if(p && typeof p === "object") return p; try{ return JSON.parse(p); }catch(_){ return null; } };
+  const bdRows = r => { let p = r && r.payload; if(typeof p === "string"){ try{ p = JSON.parse(p); }catch(_){ return []; } }
+    const a = Array.isArray(p) ? p : (p && (p.result || p.results)) || []; if(Array.isArray(a) && a[0] && Array.isArray(a[0].results)) return a[0].results;
+    return Array.isArray(a) ? a.filter(x => x && typeof x === "object" && !("success" in x && "meta" in x)) : []; };
+  async function bq(m, sql, params){ return bdRows(await m.callTool(CF, "d1_database_query", {account_id:"b546a5d4a61b012d3cff5074f03760b0", database_id:DB_ID, sql, params:(params || []).map(v => v == null ? "" : String(v))})); }
+  const addrOfProp = p => { const a = (p && p.address) || {}; return {address:a.street || a.streetNoUnit || "", city:a.city || "", state:a.state || "", zip:a.zip || ""}; };
+  const bdInput = a => { const o = {property_street:a.address, property_state:normSt(a.state) || "TX"}; if(a.city) o.property_city = a.city; if(zip5(a.zip)) o.property_zip = zip5(a.zip); return o; };
+  // Newest saved answer for a property. A full lookup wins over a search or comps record of the same property.
+  async function latest(m, addr, kind){
+    const keys = [...new Set([bdKey(addr)].filter(Boolean))]; if(!keys.length || !m) return null;
+    const rows = await bq(m, `SELECT payload, fetched_at, tool, app FROM bd_raw WHERE addr_key = ? AND kind = ? ORDER BY (tool = 'lookup_property' OR tool = 'skip_trace_property') DESC, fetched_at DESC LIMIT 1`, [keys[0], kind || "property"]);
+    if(!rows.length) return null; let data = null; try{ data = JSON.parse(rows[0].payload); }catch(_){ return null; }
+    return {data, at:rows[0].fetched_at, tool:rows[0].tool, app:rows[0].app};
+  }
+  async function save(m, addr, kind, tool, app, data){
+    const k = bdKey(addr); if(!k || !m || data == null) return false;
+    const at = new Date().toISOString(), body = JSON.stringify(data);
+    await bq(m, "INSERT OR REPLACE INTO bd_raw (id, addr_key, kind, tool, app, fetched_at, address, city, state, zip, payload, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [`${kind}|${k}|${at}`, k, kind, tool, app || "", at, addr.address || addr.street || "", addr.city || "", normSt(addr.state) || "", zip5(addr.zip), body, body.length]);
+    return true;
+  }
+  // Keep every property record of a search or comps answer (each under its own address), before any filter. Returns how many were kept.
+  // Accepts the list itself or a whole answer (finds the first list of property records inside it).
+  function propList(x, d){ if(!x || typeof x !== "object" || (d || 0) > 5) return null; if(Array.isArray(x)) return x.some(v => v && typeof v === "object" && v.address) ? x : null;
+    for(const v of Object.values(x)){ const r = propList(v, (d || 0) + 1); if(r) return r; } return null; }
+  async function saveProps(m, list, tool, app){ let n = 0; for(const p of (propList(list) || [])){ try{ if(await save(m, addrOfProp(p), "property", tool, app, p)) n++; }catch(_){ } } return n; }
+  // Saved answer first; a credit only when nothing is saved or refresh is true. Saves under the dashboard's address and BatchData's (with ZIP) when they differ.
+  async function lookup(m, addr, opts){
+    opts = opts || {};
+    if(!opts.refresh){ const c = await latest(m, addr, "property").catch(() => null); if(c) return {prop:c.data, at:c.at, tool:c.tool, cached:true}; }
+    const res = bdParse(await m.callTool(BDN, "lookup_property", bdInput(addr)));
+    const prop = res && (res.property || res);
+    if(!prop || !(prop.address || prop.valuation || prop.owner || prop.building)) return {prop:null};
+    try{ await save(m, addr, "property", "lookup_property", opts.app, prop); const b = addrOfProp(prop); if(bdKey(b) && bdKey(b) !== bdKey(addr)) await save(m, b, "property", "lookup_property", opts.app, prop); }catch(_){ }
+    return {prop, at:new Date().toISOString(), tool:"lookup_property", cached:false};
+  }
+  async function skip(m, addr, opts){
+    opts = opts || {};
+    if(!opts.refresh){ const c = await latest(m, addr, "skiptrace").catch(() => null); if(c) return {st:c.data, at:c.at, cached:true}; }
+    const st = bdParse(await m.callTool(BDN, "skip_trace_property", bdInput(addr)));
+    if(!st) return {st:null};
+    try{ await save(m, addr, "skiptrace", "skip_trace_property", opts.app, st); const b = addrOfProp(st.property); if(bdKey(b) && bdKey(b) !== bdKey(addr)) await save(m, b, "skiptrace", "skip_trace_property", opts.app, st); }catch(_){ }
+    return {st, at:new Date().toISOString(), cached:false};
+  }
+  const fmtPhone = n => { const d = String(n || "").replace(/\D/g, "").slice(-10); return d.length === 10 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : String(n || ""); };
+  // People from a skip trace, owners first; phones ranked, with do-not-call / TCPA marks kept.
+  function persons(st){
+    const out = [], seen = new Set();
+    const add = p => { if(!p || typeof p !== "object" || seen.has(p)) return; seen.add(p);
+      const nm = p.name ? (p.name.full || [p.name.first, p.name.middle, p.name.last].filter(Boolean).join(" ")) : (p.fullName || "");
+      const phones = (p.phoneNumbers || p.phones || []).map(x => typeof x === "object" ? {number:fmtPhone(x.number || x.phone), type:x.type || "", dnc:!!x.dnc, tcpa:!!x.tcpa, reachable:x.reachable, rank:x.rank ?? 9, carrier:x.carrier || "", lastReported:x.lastReportedDate || ""} : {number:fmtPhone(x), rank:9})
+        .filter(x => x.number).sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9));
+      const emails = (p.emails || []).map(x => typeof x === "object" ? x.email : x).filter(Boolean);
+      out.push({name:nm, owner:!!p.propertyOwner, litigator:!!p.litigator, deceased:!!p.deceased, age:p.age || (p.dob && p.dob.age) || null, phones, emails,
+        mailing:p.mailingAddress ? [p.mailingAddress.street, p.mailingAddress.city, [p.mailingAddress.state, p.mailingAddress.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "",
+        relatives:(p.relatives || []).map(r => r && (r.name ? (r.name.full || [r.name.first, r.name.last].filter(Boolean).join(" ")) : "")).filter(Boolean)}); };
+    (st && st.persons || []).forEach(add);
+    const walk = (o, d) => { if(!o || typeof o !== "object" || d > 6) return; if(Array.isArray(o)) return o.forEach(v => walk(v, d + 1));
+      if((Array.isArray(o.phoneNumbers) || Array.isArray(o.phones) || Array.isArray(o.emails)) && (o.name || o.fullName)) add(o); Object.values(o).forEach(v => walk(v, d + 1)); };
+    walk(st, 0);
+    return out.sort((a, b) => b.owner - a.owner);
+  }
+  // Fields every dashboard uses, picked from a full answer (nothing here replaces the saved answer itself).
+  function summary(p){
+    if(!p) return null; const g = (o, k) => k.split(".").reduce((x, y) => x == null ? x : x[y], o);
+    const ol = p.openLien || {}, mt = (ol.mortgages || []).slice().sort((a, b) => String(a.recordingDate || "").localeCompare(String(b.recordingDate || ""))), m1 = mt[0] || {};
+    const ma = g(p, "owner.mailingAddress") || {}, apv = g(p, "assessment.totalMarketValue") ?? g(p, "assessment.totalAssessedValue");
+    return {estimatedValue:g(p, "valuation.estimatedValue") ?? null, valueLow:g(p, "valuation.priceRangeMin") ?? null, valueHigh:g(p, "valuation.priceRangeMax") ?? null,
+      confidence:g(p, "valuation.confidenceScore") ?? null, equityPercent:g(p, "valuation.equityPercent") ?? null, equity:g(p, "valuation.equityCurrentEstimatedBalance") ?? null,
+      appraised:apv ?? null, appraisedYear:g(p, "assessment.assessmentYear") ?? null, fmv:apv ? fmv(apv) : null,
+      lienCount:ol.totalOpenLienCount ?? null, lienBalance:ol.totalOpenLienBalance ?? null,
+      loanBalance:m1.currentEstimatedBalance ?? ol.totalOpenLienBalance ?? null, loanRate:m1.currentEstimatedInterestRate ?? m1.interestRate ?? null,
+      loanPayment:m1.estimatedPaymentAmount ?? m1.monthlyPayment ?? null, lender:m1.lenderName || "", loanType:[m1.loanType, m1.financingType].filter(Boolean).join(", "), loanRecorded:String(m1.recordingDate || "").slice(0, 10),
+      owner:g(p, "owner.fullName") || "", ownerOccupied:g(p, "owner.ownerOccupied") ?? null, ownedSince:String(g(p, "owner.ownershipStartDate") || "").slice(0, 10),
+      mailing:[ma.street, ma.city, [ma.state, ma.zip].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+      beds:g(p, "building.bedroomCount") ?? null, baths:g(p, "building.bathroomCount") ?? null, sqft:g(p, "building.livingAreaSquareFeet") ?? g(p, "building.totalBuildingAreaSquareFeet") ?? null,
+      yearBuilt:g(p, "building.yearBuilt") ?? null, units:g(p, "building.unitCount") ?? null, acres:g(p, "lot.lotSizeAcres") ?? null, lotSqft:g(p, "lot.lotSizeSquareFeet") ?? null,
+      propType:[g(p, "general.propertyTypeCategory"), g(p, "general.propertyTypeDetail")].filter(Boolean).join(" / "), apn:g(p, "ids.apn") || "", county:g(p, "address.county") || "", zip:g(p, "address.zip") || "",
+      legal:g(p, "legal.legalDescription") || "", taxAmount:g(p, "tax.taxAmount") ?? null, taxYear:g(p, "tax.taxYear") ?? null,
+      listingStatus:g(p, "listing.status") || "", listPrice:g(p, "listing.price") ?? null, daysOnMarket:g(p, "listing.daysOnMarket") ?? null, listingUrl:g(p, "listing.listingUrl") || "",
+      auctionDate:String(g(p, "foreclosure.auctionDate") || "").slice(0, 10), foreclosureStatus:g(p, "foreclosure.status") || "", trustee:g(p, "foreclosure.trusteeName") || "",
+      foreclosingLender:g(p, "foreclosure.currentLenderName") || "", flags:Object.entries(p.quickLists || {}).filter(([, v]) => v === true).map(([k]) => k)};
+  }
+  // ---- the panel: everything received, grouped, then the whole answer ----
+  const pm = v => v == null || v === "" || !isFinite(Number(v)) ? "" : "$" + Math.round(Number(v)).toLocaleString();
+  const pd = v => v ? String(v).slice(0, 10) : "";
+  const words = k => String(k).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
+  function rowsHtml(pairs){ const r = pairs.filter(([, v]) => v != null && v !== "" && v !== false && !(Array.isArray(v) && !v.length));
+    return r.length ? `<dl class="bdp-dl">${r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === true ? "Yes" : esc(Array.isArray(v) ? v.join(", ") : v)}</dd>`).join("")}</dl>` : ""; }
+  const sec = (title, inner) => inner ? `<section class="bdp-sec"><h4>${esc(title)}</h4>${inner}</section>` : "";
+  function tree(v, depth){
+    if(v == null || typeof v !== "object") return `<span class="bdp-v">${esc(v === null ? "—" : v)}</span>`;
+    const ents = Array.isArray(v) ? v.map((x, i) => [String(i + 1), x]) : Object.entries(v);
+    if(!ents.length) return `<span class="bdp-v">—</span>`;
+    return `<ul class="bdp-tree">${ents.map(([k, x]) => x && typeof x === "object"
+      ? `<li><details${depth < 1 ? "" : ""}><summary>${esc(Array.isArray(v) ? "#" + k : words(k))}${Array.isArray(x) ? ` (${x.length})` : ""}</summary>${tree(x, depth + 1)}</details></li>`
+      : `<li><b>${esc(Array.isArray(v) ? "#" + k : words(k))}:</b> ${tree(x, depth + 1)}</li>`).join("")}</ul>`;
+  }
+  function panel(p, st, meta){
+    css(); meta = meta || {}; const g = (o, k) => k.split(".").reduce((x, y) => x == null ? x : x[y], o); let h = "";
+    if(meta.head) h += `<p class="bdp-meta">${meta.head}</p>`;
+    if(p){
+      const b = p.building || {}, l = p.lot || {}, v = p.valuation || {}, as = p.assessment || {}, ol = p.openLien || {}, o = p.owner || {}, f = p.foreclosure || {}, li = p.listing || {}, t = p.tax || {}, s = p.sale || {};
+      const ma = o.mailingAddress || {}, ap = as.totalMarketValue ?? as.totalAssessedValue;
+      h += sec("Property", rowsHtml([["Type", [g(p, "general.propertyTypeCategory"), g(p, "general.propertyTypeDetail")].filter(Boolean).join(" / ")], ["Beds / baths", b.bedroomCount != null ? `${b.bedroomCount} bd / ${b.bathroomCount ?? "?"} ba` : ""],
+        ["Living area", b.livingAreaSquareFeet ? `${Number(b.livingAreaSquareFeet).toLocaleString()} sq ft` : ""], ["Year built", b.yearBuilt], ["Stories", b.storyCount], ["Units", b.unitCount > 1 ? b.unitCount : ""],
+        ["Garage", [b.garage, b.garageSquareFeet && `${b.garageSquareFeet} sq ft`, b.garageParkingSpaceCount && `${b.garageParkingSpaceCount} spaces`].filter(Boolean).join(", ")],
+        ["Condition", b.buildingCondition], ["Construction", [b.constructionType, b.exteriorWalls, b.roofCover].filter(Boolean).join(", ")], ["Utilities", [b.waterService && "water " + b.waterService, b.sewer && "sewer " + b.sewer, b.heatingFuelType && "heat " + b.heatingFuelType].filter(Boolean).join(", ")],
+        ["Features", b.features], ["Lot", [l.lotSizeSquareFeet && `${Number(l.lotSizeSquareFeet).toLocaleString()} sq ft`, l.lotSizeAcres && `${l.lotSizeAcres} ac`].filter(Boolean).join(" · ")], ["Zoning code", l.zoningCode],
+        ["Vacant", g(p, "general.vacant")], ["APN", g(p, "ids.apn")], ["Legal", g(p, "legal.legalDescription")], ["Subdivision", g(p, "legal.subdivisionName")], ["School district", g(p, "general.schoolDistrict")],
+        ["County", g(p, "address.county")], ["Map point", g(p, "address.latitude") != null ? `${g(p, "address.latitude")}, ${g(p, "address.longitude")}` : ""]]));
+      h += sec("Value and equity", rowsHtml([["Est. value", v.estimatedValue != null ? `${pm(v.estimatedValue)}${v.priceRangeMin ? ` (range ${pm(v.priceRangeMin)}–${pm(v.priceRangeMax)})` : ""}${v.confidenceScore != null ? `, confidence ${v.confidenceScore}` : ""}${v.asOfDate ? `, as of ${pd(v.asOfDate)}` : ""}` : ""],
+        ["County value", ap ? `${pm(ap)}${as.assessmentYear ? ` (${as.assessmentYear})` : ""}${as.landMarketValue != null ? `: land ${pm(as.landMarketValue)}, improvements ${pm(as.improvementMarketValue)}` : ""}` : ""],
+        ["FMV (county ÷ 0.8)", ap ? pm(fmv(ap)) : ""], ["Equity", v.equityPercent != null ? `${v.equityPercent}%${v.equityCurrentEstimatedBalance != null ? ` (${pm(v.equityCurrentEstimatedBalance)})` : ""}` : ""], ["Loan-to-value", v.ltv != null ? `${v.ltv}%` : ""]]));
+      const morts = (ol.mortgages || []).map((x, i) => `<li><b>${esc(x.lenderName || "Lender unknown")}</b>${x.lenderType ? ` (${esc(x.lenderType)})` : ""}: ${esc([x.loanType, x.financingType].filter(Boolean).join(", "))}, ${esc(pm(x.loanAmount))} recorded ${esc(pd(x.recordingDate))}${x.currentEstimatedBalance != null ? `, est. balance ${esc(pm(x.currentEstimatedBalance))}` : ""}${(x.currentEstimatedInterestRate ?? x.interestRate) != null ? `, est. rate ${esc(x.currentEstimatedInterestRate ?? x.interestRate)}%` : ""}${x.estimatedPaymentAmount ? `, est. payment ${esc(pm(x.estimatedPaymentAmount))}/mo` : ""}${x.dueDate ? `, due ${esc(pd(x.dueDate))}` : ""}${x.ltv != null ? `, LTV ${esc(x.ltv)}%` : ""}</li>`).join("");
+      h += sec("Open loans", (rowsHtml([["Open liens", ol.totalOpenLienCount != null ? `${ol.totalOpenLienCount}${ol.totalOpenLienBalance != null ? `, total ${pm(ol.totalOpenLienBalance)}` : ""}` : ""], ["Free and clear", g(p, "quickLists.freeAndClear")]]) + (morts ? `<ul class="bdp-list">${morts}</ul>` : "")) || "");
+      if(f && Object.keys(f).length) h += sec("Foreclosure", rowsHtml([["Status", f.status], ["Document", [f.documentType, f.documentNumber && "#" + f.documentNumber].filter(Boolean).join(" ")], ["Filed / recorded", [pd(f.filingDate), pd(f.recordingDate)].filter(Boolean).join(" / ")],
+        ["Sale (auction)", [pd(f.auctionDate), f.auctionTime, f.auctionLocation, f.auctionCity].filter(Boolean).join(", ")], ["Foreclosing lender", f.currentLenderName], ["Trustee", [f.trusteeName, f.trusteePhone && fmtPhone(f.trusteePhone), f.trusteeAddress].filter(Boolean).join(", ")],
+        ["Trustee sale #", f.trusteeSaleNumber], ["Borrower", f.borrowerName], ["Default amount", pm(f.defaultAmount)], ["Opening bid", pm(f.openingBid)]]));
+      h += sec("Owner", rowsHtml([["Owner", o.fullName], ["Type", o.ownerStatusType], ["Lives there", o.ownerOccupied === true ? "Yes" : o.ownerOccupied === false ? "No (absentee)" : ""],
+        ["Mailing", [ma.street, ma.city, [ma.state, ma.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")], ["Owned since", pd(o.ownershipStartDate)], ["Years there", o.lengthOfResidenceYears],
+        ["Other properties", p.propertyOwnerProfile && p.propertyOwnerProfile.propertiesCount ? `${p.propertyOwnerProfile.propertiesCount} owned, est. ${pm(p.propertyOwnerProfile.propertiesTotalEstimatedValue)} value, ${pm(p.propertyOwnerProfile.propertiesTotalEquity)} equity, ${p.propertyOwnerProfile.mortgagesCount ?? "?"} mortgages (${pm(p.propertyOwnerProfile.mortgagesTotalBalance)})` : ""]]));
+      const deeds = (p.deedHistory || []).map(x => `<li>${esc(pd(x.saleDate || x.recordingDate))}: ${esc(x.documentType || "Deed")}${x.salePrice ? ` ${esc(pm(x.salePrice))}` : ""}, ${esc((x.sellers || []).join(" & "))} → ${esc((x.buyers || []).join(" & "))}${x.documentNumber ? ` (doc ${esc(x.documentNumber)})` : ""}</li>`).join("");
+      const mhist = (p.mortgageHistory || []).map(x => `<li>${esc(pd(x.recordingDate))}: ${esc(x.lenderName || "")} ${esc(pm(x.loanAmount))} ${esc(x.loanType || "")}${x.interestRate ? ` at ${esc(x.interestRate)}%` : ""}${x.dueDate ? `, due ${esc(pd(x.dueDate))}` : ""}</li>`).join("");
+      h += sec("Sales and deeds", rowsHtml([["Last sale", s.lastSale ? `${pd(s.lastSale.saleDate)} ${s.lastSale.price ? pm(s.lastSale.price) : ""} ${s.lastSale.documentType || ""}`.trim() : ""],
+        ["Prior sale", s.priorSale ? `${pd(s.priorSale.saleDate)} ${pm(s.priorSale.price)}${s.priorSale.salePriceIsEstimated ? " (estimated)" : ""}` : ""]]) + (deeds ? `<p class="bdp-sub">Deed history</p><ul class="bdp-list">${deeds}</ul>` : "") + (mhist ? `<p class="bdp-sub">Older loans</p><ul class="bdp-list">${mhist}</ul>` : ""));
+      if(li && li.status) h += sec("Listing", rowsHtml([["Status", [li.status, li.statusCategory && li.statusCategory !== li.status ? li.statusCategory : ""].filter(Boolean).join(", ")], ["Price", pm(li.price)], ["Days on market", li.daysOnMarket],
+        ["Listed", pd(li.originalListingDate)], ["Price range", li.maxListPrice ? `${pm(li.minListPrice)}–${pm(li.maxListPrice)}` : ""], ["Agent", (li.agents || []).map(a => [a.name, fmtPhone(a.primaryPhoneNumber || a.officePhoneNumber)].filter(Boolean).join(" ")).join("; ")],
+        ["Brokerage", li.brokerage ? [li.brokerage.name, fmtPhone(li.brokerage.phoneNumber)].filter(Boolean).join(" ") : ""], ["MLS #", li.listingNumber]]) + (/^https:\/\//.test(li.listingUrl || "") ? `<p><a href="${esc(li.listingUrl)}" target="_blank" rel="noopener">Listing ↗</a></p>` : ""));
+      const th = ((li && li.taxes) || []).filter(x => x.amount).slice(0, 6).map(x => `${x.year} ${pm(x.amount)}`).join(" · ");
+      h += sec("Taxes", rowsHtml([["Property tax", t.taxAmount ? `${pm(t.taxAmount)}${t.taxYear ? ` (${t.taxYear})` : ""}` : ""], ["Exemptions", t.taxExemptions], ["History", th], ["Tax default", g(p, "quickLists.taxDefault")]]));
+      const fl = Object.entries(p.quickLists || {}).filter(([, x]) => x === true).map(([k]) => words(k));
+      if(fl.length) h += sec("BatchData flags", `<p class="bdp-flags">${fl.map(x => `<span>${esc(x)}</span>`).join("")}</p>`);
+    }
+    if(st){
+      const ps = persons(st);
+      h += sec("People and contacts (skip trace)", ps.length ? ps.map(x => `<div class="bdp-person"><b>${esc(x.name || "Unnamed")}</b>${x.owner ? " · owner" : ""}${x.age ? ` · age ${esc(x.age)}` : ""}${x.deceased ? ` · <span class="bdp-warn">listed as deceased</span>` : ""}${x.litigator ? ` · <span class="bdp-warn">TCPA litigator: mail only</span>` : ""}
+        ${x.phones.length ? `<div>${x.phones.map(ph => `<span class="bdp-ph${ph.dnc || ph.tcpa ? " no" : ""}">${esc(ph.number)}${ph.type ? ` ${esc(ph.type)}` : ""}${ph.dnc ? " · DNC" : ""}${ph.tcpa ? " · TCPA" : ""}${ph.reachable === false ? " · unreachable" : ""}</span>`).join("")}</div>` : ""}
+        ${x.emails.length ? `<div>${x.emails.map(em => `<span class="bdp-ph">${esc(em)}</span>`).join("")}</div>` : ""}${x.mailing ? `<div class="bdp-sub">Mailing: ${esc(x.mailing)}</div>` : ""}${x.relatives.length ? `<div class="bdp-sub">Relatives: ${esc(x.relatives.slice(0, 6).join(", "))}</div>` : ""}</div>`).join("")
+        + `<p class="bdp-sub">Call or text only with recorded consent. DNC/TCPA numbers are marked.</p>` : `<p class="bdp-sub">No people came back.</p>`);
+    }
+    if(p) h += `<details class="bdp-all"><summary>Everything BatchData returned (property)</summary>${tree(p, 0)}</details>`;
+    if(st) h += `<details class="bdp-all"><summary>Everything BatchData returned (skip trace)</summary>${tree(st, 0)}</details>`;
+    if(!p && !st) h += `<p class="bdp-sub">Nothing from BatchData is saved for this property yet.</p>`;
+    return h;
+  }
+  const PANEL_CSS = `.bdp-meta{font-size:12px;color:var(--muted,#666);margin:0 0 6px}.bdp-sec{margin:8px 0 10px}.bdp-sec h4{margin:0 0 4px;font-size:13px}
+.bdp-dl{display:grid;grid-template-columns:minmax(110px,max-content) 1fr;gap:2px 10px;margin:0;font-size:13px}.bdp-dl dt{color:var(--muted,#666)}.bdp-dl dd{margin:0;overflow-wrap:anywhere}
+.bdp-list{margin:4px 0;padding-left:18px;font-size:13px}.bdp-sub{font-size:12px;color:var(--muted,#666);margin:4px 0}.bdp-flags span,.bdp-ph{display:inline-block;margin:2px 4px 2px 0;padding:1px 7px;border-radius:10px;font-size:12px;background:rgba(127,127,127,.14)}
+.bdp-ph.no{text-decoration:line-through;opacity:.7}.bdp-warn{color:#b3261e;font-weight:600}.bdp-person{margin:6px 0;font-size:13px}.bdp-all{margin-top:8px;font-size:12px}.bdp-all>summary{cursor:pointer;font-weight:600}
+.bdp-tree{list-style:none;margin:2px 0;padding-left:14px;border-left:1px solid rgba(127,127,127,.25)}.bdp-tree summary{cursor:pointer}.bdp-v{overflow-wrap:anywhere}`;
+  function css(){ if(document.getElementById("bdp-css")) return; const s = document.createElement("style"); s.id = "bdp-css"; s.textContent = PANEL_CSS; document.head.appendChild(s); }
+  // A scheduled search without the Cloudflare connection leaves its answers in the dashboard's own db (collection "bdraw");
+  // the dashboard moves them into bd_raw when it opens (mount() calls this), then deletes its copies.
+  async function flushLocal(db, m){
+    if(!db || !m) return 0; let n = 0, snap;
+    try{ snap = await db.collection("bdraw").limit(100).get(); }catch(_){ return 0; }
+    for(const d of (snap.docs || [])){ const x = d.data() || {};
+      try{ const body = typeof x.payload === "string" ? x.payload : JSON.stringify(x.payload ?? null); if(!x.addr_key || body === "null") continue;
+        await bq(m, "INSERT OR REPLACE INTO bd_raw (id, addr_key, kind, tool, app, fetched_at, address, city, state, zip, payload, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [`${x.kind || "property"}|${x.addr_key}|${x.fetched_at || ""}`, x.addr_key, x.kind || "property", x.tool || "", x.app || "", x.fetched_at || new Date().toISOString(), x.address || "", x.city || "", x.state || "", x.zip || "", body, body.length]);
+        await db.doc("bdraw/" + d.id).delete(); n++; }catch(_){ } }
+    return n;
+  }
+  const bd = {key:bdKey, latest, save, saveProps, lookup, skip, persons, summary, panel, css, fmtPhone, parse:bdParse, addrOfProp, flushLocal};
+  return { mount, md, splitReply, fmv, FMV_RATIO, saveAppraised, bd };
 })();
 </script>
 <script>
@@ -1572,6 +1767,7 @@ function pickLead(id){
   $("leadPick").value = currentId || NEW;
   $("delBtn").hidden = !currentId; $("touchBtn").hidden = !currentId; $("enrichBtn").hidden = !currentId;
   $("enrichState").textContent = L && L.enrichedAt ? `Enriched with BatchData ${new Date(L.enrichedAt).toLocaleDateString()}.` + (L.litigator ? " Owner is a TCPA litigator: mail only." : "") : "";
+  $("bdAll").hidden = !currentId; $("bdAll").open = false; $("bdAllBody").innerHTML = "";
   confirmDel = false; $("delBtn").textContent = "Delete";
   dirty = false; $("saveState").textContent = currentId ? (L.updatedAt ? "Saved " + new Date(L.updatedAt).toLocaleString() : "") : "New lead, not saved yet";
   $("saveBtn").textContent = currentId ? "Save to lead" : "Create lead";
@@ -1924,6 +2120,12 @@ function bdError(e){
   if (c === "server_unavailable") return "BatchData didn't respond. Try again in a minute.";
   return "BatchData lookup failed. Try again.";
 }
+$("bdAll").addEventListener("toggle", async ev => {
+  if (!ev.target.open || !mcp) return; const L = leads.find(x => x.id === currentId); if (!L) return; const B = DealAdvisor.bd, A = {address:L.address, city:L.city, state:hubStateOf(L), zip:L.zip};
+  $("bdAllBody").innerHTML = '<span class="hint">Loading…</span>'; let p = null, st = null, pa = "", sa = "";
+  try { const x = await B.latest(mcp, A, "property"); if (x){ p = x.data; pa = x.at; } } catch (_) {} try { const y = await B.latest(mcp, A, "skiptrace"); if (y){ st = y.data; sa = y.at; } } catch (_) {}
+  $("bdAllBody").innerHTML = B.panel(p, st, {head:[pa && "Property data saved " + pa.slice(0,10), sa && "skip trace saved " + sa.slice(0,10)].filter(Boolean).join(" · ") || "Nothing is saved yet: tap Enrich."});
+});
 $("enrichBtn").addEventListener("click", async () => {
   if (!currentId){ toast("Save the lead first, then enrich it."); return; }
   if (!mcp){ toast("Enrichment isn't available in this view. Open the dashboard in the Claude app or claude.ai."); return; }
@@ -1932,18 +2134,19 @@ $("enrichBtn").addEventListener("click", async () => {
   const btn = $("enrichBtn"); btn.disabled = true; $("enrichState").textContent = "Looking up owner and property…";
   const base = {property_street:L.address, property_city:L.city, property_state:hubStateOf(L)};
   const patch = {}, notes = [], fill = (k, v) => { if (v != null && v !== "" && (L[k] == null || L[k] === "")) patch[k] = v; };
-  let person = null, prop = null, zip = L.zip || "";
+  let person = null, prop = null, zip = L.zip || "", usedSaved = false;
   try {
     // Skip trace first: it accepts street + city + state and returns the ZIP the lookup needs.
-    const st = parseBD(await mcp.callTool(BD, "skip_trace_property", zip ? {...base, property_zip:zip} : base));
+    // Saved answers first (bd_raw store): a property already looked up, searched or traced anywhere costs nothing again.
+    const B = DealAdvisor.bd, A = {address:L.address, city:L.city, state:hubStateOf(L), zip};
+    const sres = await B.skip(mcp, A, {app:"subto"}); const st = sres.st; usedSaved = usedSaved || !!sres.cached;
     const sp = st && st.property;
     if (sp && sp.address){ zip = zip || sp.address.zip || ""; fill("zip", sp.address.zip); fill("county", sp.address.county); }
     const persons = (st && st.persons) || [];
     person = persons.find(p => p.propertyOwner) || persons[0] || null;
     if (zip){
       $("enrichState").textContent = "Pulling property record…";
-      const lk = parseBD(await mcp.callTool(BD, "lookup_property", {...base, property_zip:zip}));
-      prop = lk && lk.property;
+      const lres = await B.lookup(mcp, {...A, zip}, {app:"subto"}); prop = lres.prop; usedSaved = usedSaved || !!lres.cached;
     }
   } catch (e) { $("enrichState").textContent = bdError(e); btn.disabled = false; return; }
   if (!prop && !person){ $("enrichState").textContent = "BatchData found no record for this address. Check the street spelling and ZIP."; btn.disabled = false; return; }
@@ -2016,7 +2219,7 @@ $("enrichBtn").addEventListener("click", async () => {
     await db.collection("leads").doc(currentId).update(patch);
     if (patch.appraised) db.doc("hubmap/" + currentId).get().then(h => h.exists && DealAdvisor.saveAppraised(mcp, h.data().hubPid, patch.appraised, "BatchData (appraisal district)")).catch(() => {});
     const filled = Object.keys(patch).filter(k => !["notes","enrichedAt","updatedAt","litigator","fmv"].includes(k));
-    $("enrichState").textContent = filled.length ? `Filled in: ${filled.join(", ")}. Details added to notes.` : "No blanks to fill. Details added to notes.";
+    $("enrichState").textContent = (usedSaved ? "Used BatchData answers already saved for this property (no credit spent). " : "BatchData answers saved in full. ") + (filled.length ? `Filled in: ${filled.join(", ")}. Details added to notes.` : "No blanks to fill. Details added to notes.");
     toast("Lead enriched");
   } catch { $("enrichState").textContent = "Couldn't save the BatchData results. Try again."; }
   btn.disabled = false;
