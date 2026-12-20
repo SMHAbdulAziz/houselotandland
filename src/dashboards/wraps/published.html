@@ -216,7 +216,10 @@ window.DealAdvisor = (function(){
   "use strict";
   const DB_ID = "41cd2c24-fb52-41ae-95b9-748ee75b2d31", CF = "Cloudflare Developer Platform";
   const GMAIL = "Gmail", GDRIVE = "Google Drive", GDOCS = "Google Docs";
-  const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land drafts and docs belong in this account
+  const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land Gmail drafts belong in this account
+  // Docs (Harvey, Dec 19, 2026, while the houselotandland Drive connection is down): made in harvey.searcy@gmail.com's Drive, in the folder
+  // "HLLS Co LLC", which is shared with houselotandland@gmail.com. Docs in either account are accepted; the folder is found or made on first use.
+  const DRIVE_GOOGLE = "harvey.searcy@gmail.com", DRIVE_OK = [DRIVE_GOOGLE, BUSINESS_GOOGLE], HLLS_FOLDER = "HLLS Co LLC";
   // Harvey's signature: "HLLS signature.jpg" in houselotandland@gmail.com's Drive, stored at 624x349 (300 dpi at print size); shown at 2.08 x 1.2 in (Dec 7, 2026). docHtml puts it right under "Respectfully,"
   // with no space above or below, then his name and title, as in that letter. Private: never put it on a public page.
   const SIGNATURE_IMG = {w:200, h:115, src:"__HLL_SIGNATURE__"};
@@ -830,10 +833,26 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       let bin = ""; for(const u of all) for(let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
       return btoa(bin);
     }
+    // The "HLLS Co LLC" folder in the connected Drive: found by name, else made; shared with houselotandland@gmail.com when the Drive is someone else's.
+    let FOLDER = null;
+    async function hllsFolder(m){
+      if(FOLDER) return FOLDER;
+      const list = x => { const p = payloadOf(x) || {}; return p.files || p.items || (Array.isArray(p) ? p : []); };
+      const found = list(await m.callTool(GDRIVE, "search_files", {query:`title = '${HLLS_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and owner = 'me'`, excludeContentSnippets:true, pageSize:5}));
+      let f = found.find(x => x && x.id);
+      if(!f){ let made; try{ made = await m.callTool(GDRIVE, "create_file", {title:HLLS_FOLDER, contentMimeType:"application/vnd.google-apps.folder"}); }
+        catch(_){ made = await m.callTool(GDRIVE, "create_file", {title:HLLS_FOLDER, mimeType:"application/vnd.google-apps.folder"}); }
+        made = payloadOf(made) || {}; f = made.file || made; }
+      if(!f || !f.id) throw new Error("Google Drive didn't return the folder");
+      const owner = String(f.owner || "").toLowerCase();
+      if(owner !== BUSINESS_GOOGLE){ try{ await m.callTool(GDRIVE, "share_file", {fileId:f.id, emailAddress:BUSINESS_GOOGLE, role:"writer"}); }catch(_){ } }
+      FOLDER = {id:f.id, owner};
+      return FOLDER;
+    }
     async function runExternal(it){
       const m = await getMcp(); if(!m) throw new Error("Your Google connections aren't available in this view. Open the dashboard in claude.ai.");
       const why = (err, app) => { const c = err && err.code; if(c === "server_not_connected" || c === "not_connected") return new Error(`Connect ${app} in claude.ai (Settings, Connectors), then apply again.`);
-        if(c === "selection_required") return new Error(`You have more than one ${app} connected. When claude.ai asks which one this dashboard should use, pick ${BUSINESS_GOOGLE} (reload the dashboard if the question doesn't show), then apply again.`);
+        if(c === "selection_required") return new Error(`You have more than one ${app} connected. When claude.ai asks which one this dashboard should use, pick ${app === "Gmail" ? BUSINESS_GOOGLE : DRIVE_GOOGLE} (reload the dashboard if the question doesn't show), then apply again.`);
         if(c === "not_granted" || c === "capability_disabled") return new Error(`This dashboard isn't allowed to use ${app} yet. Allow it in the dashboard's Permissions, then apply again.`);
         return new Error(`${app} didn't confirm: ${String((err && err.message) || "try again").slice(0, 200)}`); };
       if(it.kind === "email"){
@@ -842,16 +861,18 @@ If the deal record should change (corrected property facts, numbers, notes, stag
         return {done:`Gmail draft saved: “${it.v.subject.slice(0, 80)}”`, label:"Open the draft", url};
       }
       if(it.kind === "doc"){
-        let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", base64Content:docDocx(it.v.body, it.v.title, it.v.label)}); }catch(e){ throw why(e, "Google Drive"); }
+        // Every House Lot & Land doc goes in the "HLLS Co LLC" folder (found, or made and shared with houselotandland@gmail.com, on first use).
+        let folder = null, folderNote = "";
+        try{ folder = await hllsFolder(m); }catch(e){ folderNote = ` It couldn't be put in the “${HLLS_FOLDER}” folder (${String((e && e.message) || e).slice(0, 120)}); move it there by hand.`; }
+        let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", base64Content:docDocx(it.v.body, it.v.title, it.v.label), ...(folder ? {parentId:folder.id} : {})}); }catch(e){ throw why(e, "Google Drive"); }
         const p = payloadOf(r), id = p.id || (p.file && p.file.id) || "";
         const url = id ? `https://docs.google.com/document/d/${id}/edit` : (p.viewUrl || "");
-        // Account check after the fact (Dec 7, 2026): create_file reports the owner. If the doc landed in another Drive, say so (with its link)
-        // and how to switch, so House Lot & Land docs only ever stay in houselotandland@gmail.com.
+        // Account check after the fact: create_file reports the owner. A doc made in any account but Harvey's two stops here, with its link and how to switch.
         const owner = String(p.owner || (p.file && p.file.owner) || "").toLowerCase();
-        if(owner && owner !== BUSINESS_GOOGLE){
-          throw new Error(`This dashboard's Google Drive is set to ${owner}, not ${BUSINESS_GOOGLE}, so the doc landed in the wrong Drive${url ? " (" + url + ")" : ""}; delete it there. Open this dashboard's Permissions (the menu at the top of the page), switch Google Drive to ${BUSINESS_GOOGLE}, then apply again. If there's no switch there, reload the dashboard and pick ${BUSINESS_GOOGLE} when claude.ai asks which Google Drive to use.`);
+        if(owner && !DRIVE_OK.includes(owner)){
+          throw new Error(`This dashboard's Google Drive is set to ${owner}, not ${DRIVE_GOOGLE}, so the doc landed in the wrong Drive${url ? " (" + url + ")" : ""}; delete it there. Open this dashboard's Permissions (the menu at the top of the page), switch Google Drive to ${DRIVE_GOOGLE}, then apply again. If there's no switch there, reload the dashboard and pick ${DRIVE_GOOGLE} when claude.ai asks which Google Drive to use.`);
         }
-        return {done:`Google Doc created in ${owner || "your Google Drive"}: “${it.v.title.slice(0, 80)}” (doc id ${id || "unknown"})`, label:"Open the doc", url};
+        return {done:`Google Doc created in ${owner || "your Google Drive"}${folder ? `, folder “${HLLS_FOLDER}”` : ""}: “${it.v.title.slice(0, 80)}” (doc id ${id || "unknown"}).${folderNote}`, label:"Open the doc", url};
       }
       if(it.kind === "docEdit"){
         const requests = it.v.replace.map(x => ({replaceAllText:{containsText:{text:x.find, matchCase:true}, replaceText:x.with}}));
