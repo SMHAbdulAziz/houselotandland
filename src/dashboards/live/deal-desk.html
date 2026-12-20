@@ -626,9 +626,9 @@ window.DealAdvisor = (function(){
   const DB_ID = "41cd2c24-fb52-41ae-95b9-748ee75b2d31", CF = "Cloudflare Developer Platform";
   const GMAIL = "Gmail", GDRIVE = "Google Drive", GDOCS = "Google Docs";
   const BUSINESS_GOOGLE = "houselotandland@gmail.com"; // House Lot & Land Gmail drafts belong in this account
-  // Docs (Harvey, Dec 19, 2026, while the houselotandland Drive connection is down): made in harvey.searcy@gmail.com's Drive, in the folder
-  // "HLLS Co LLC", which is shared with houselotandland@gmail.com. Docs in either account are accepted; the folder is found or made on first use.
-  const DRIVE_GOOGLE = "harvey.searcy@gmail.com", DRIVE_OK = [DRIVE_GOOGLE, BUSINESS_GOOGLE], HLLS_FOLDER = "HLLS Co LLC";
+  // Docs are made in houselotandland@gmail.com's Drive (Harvey, Dec 20, 2026: one account for everything HLLS; the Dec 19 harvey.searcy +
+  // "HLLS Co LLC" folder workaround is off). To turn the folder workaround back on, set DRIVE_GOOGLE to "harvey.searcy@gmail.com".
+  const DRIVE_GOOGLE = BUSINESS_GOOGLE, DRIVE_OK = [BUSINESS_GOOGLE], HLLS_FOLDER = "HLLS Co LLC";
   // Harvey's signature: "HLLS signature.jpg" in houselotandland@gmail.com's Drive, stored at 624x349 (300 dpi at print size); shown at 2.08 x 1.2 in (Dec 7, 2026). docHtml puts it right under "Respectfully,"
   // with no space above or below, then his name and title, as in that letter. Private: never put it on a public page.
   const SIGNATURE_IMG = {w:200, h:115, src:"__HLL_SIGNATURE__"};
@@ -1272,7 +1272,7 @@ If the deal record should change (corrected property facts, numbers, notes, stag
       if(it.kind === "doc"){
         // Every House Lot & Land doc goes in the "HLLS Co LLC" folder (found, or made and shared with houselotandland@gmail.com, on first use).
         let folder = null, folderNote = "";
-        try{ folder = await hllsFolder(m); }catch(e){ folderNote = ` It couldn't be put in the “${HLLS_FOLDER}” folder (${String((e && e.message) || e).slice(0, 120)}); move it there by hand.`; }
+        if(DRIVE_GOOGLE !== BUSINESS_GOOGLE) try{ folder = await hllsFolder(m); }catch(e){ folderNote = ` It couldn't be put in the “${HLLS_FOLDER}” folder (${String((e && e.message) || e).slice(0, 120)}); move it there by hand.`; }
         let r; try{ r = await m.callTool(GDRIVE, "create_file", {title:it.v.title, contentMimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", base64Content:docDocx(it.v.body, it.v.title, it.v.label), ...(folder ? {parentId:folder.id} : {})}); }catch(e){ throw why(e, "Google Drive"); }
         const p = payloadOf(r), id = p.id || (p.file && p.file.id) || "";
         const url = id ? `https://docs.google.com/document/d/${id}/edit` : (p.viewUrl || "");
