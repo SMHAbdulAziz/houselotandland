@@ -6,6 +6,8 @@ Then run fill-signature.py and publish from .publish/."""
 import os
 d = os.path.dirname(os.path.abspath(__file__))
 adv = open(os.path.join(d, "advisor.js")).read().rstrip()
+import subprocess, sys
+subprocess.run([sys.executable, os.path.join(d, "inject-bulk.py")], check=True)  # bulk select/delete helper into the four card/table dashboards
 M = '<script>\n/* Deal Advisor: a chat'
 def inject(html):
     i = html.find(M); assert i >= 0, "no Advisor block"

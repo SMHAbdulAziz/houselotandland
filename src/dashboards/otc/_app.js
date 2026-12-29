@@ -42,6 +42,7 @@ const VERDICT={q:"Qualifies",r:"Near buy box",n:"Needs check",f:"Fails"};
 function searchMatch(rec,q){const words=String(q||"").toLowerCase().trim().split(/\s+/).filter(Boolean);if(!words.length)return true;
   const hay=["name","address","city","county","state","zip","apn","sourceName","notes","next","landUse","stage"].map(k=>rec[k]??"").join(" ").toLowerCase();return words.every(w=>hay.includes(w))}
 let listPager=null;
+let bulk=null;
 function render(){
   const counts=Object.fromEntries(STAGES.map(s=>[s,0]));rows.forEach(r=>{if(counts[r.stage]!=null)counts[r.stage]++});
   $("pipe").innerHTML=STAGES.map(s=>`<button type="button" class="stage" data-s="${esc(s)}" aria-pressed="${stageF===s}"><b>${counts[s]}</b><span>${esc(s)}</span></button>`).join("");
@@ -56,6 +57,9 @@ function render(){
   if(!listPager)listPager=makePager("listPager","hll_otc_rows",render,"");
   const shown=listPager.slice(vis);
   $("list").innerHTML=vis.length?shown.map(({r,s})=>card(r,s,today)).join(""):`<div class="empty">${rows.length?"No parcels match this filter.":"No parcels yet. Tap “Find parcels” to scan county lists, or “+ Add parcel” to enter one."}</div>`;
+  if(!bulk)bulk=makeBulk({list:$("list"),items:"article.card",idOf:el=>(el.querySelector("[data-advise]")||{dataset:{}}).dataset.advise,noun:"parcel",nouns:"parcels",
+    canWrite:()=>!!col&&!readOnly,del:async id=>{await col.doc(id).delete();if(editing&&editing.id===id)$("sheet").hidden=true}});
+  bulk.paint(shown.map(x=>x.r.id),vis.map(x=>x.r.id));
 }
 function card(r,s,today){
   const c=s.cost,cp=r.comps,qt=num(bb.quietTitle)||0;
