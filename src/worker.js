@@ -177,7 +177,10 @@ async function handleLead(request, env) {
   if (heardFrom) f.details = [f.details, `Heard about us: ${heardFrom}`].filter(Boolean).join("\n\n").slice(0, MAX_LEN.details + 200);
 
   // "Who referred you?" (end of the cash-offer form): an affiliate from the back-office list, or "Other" + a typed name.
-  const referrer = formType === "offer" ? await referrerFromLead(env.DB, body, clean(body.lang, 5) === "es") : null;
+  // A name starting with "Test" (like the service orders) makes a test lead: saved with status 'test', so the hourly task never
+  // moves it to the Deal Desk or sends a confirmation email/text, and no referral is recorded. The finish page and photo email still work.
+  const isTest = /^test\b/i.test(f.name);
+  const referrer = formType === "offer" && !isTest ? await referrerFromLead(env.DB, body, clean(body.lang, 5) === "es") : null;
   if (referrer && referrer.error) return json({ success: false, message: referrer.error }, 400, request);
   if (referrer) f.details = [f.details, `Referred by: ${referrer.name}${referrer.type === "affiliate" ? " (affiliate)" : " (not an affiliate)"}`].filter(Boolean).join("\n\n").slice(0, MAX_LEN.details + 200);
 
@@ -199,14 +202,14 @@ async function handleLead(request, env) {
   const ref = makeRef();
   const token = formType === "offer" ? newFinishToken() : null; // step 2 link (/finish?t=...), also put in the confirmation email
   await env.DB.prepare(
-    `INSERT INTO leads (id, ref, created_at, form_type, name, phone, email, property_address, property_type, property_condition, timeline, details, lang, consent, consent_text, ip_hash, user_agent, country, referrer_type, referrer_id, referrer_name, heard_from, finish_token)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO leads (id, ref, created_at, form_type, name, phone, email, property_address, property_type, property_condition, timeline, details, lang, consent, consent_text, ip_hash, user_agent, country, referrer_type, referrer_id, referrer_name, heard_from, finish_token, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id, ref, new Date().toISOString(), formType,
     f.name, f.phone, f.email, f.property_address, f.property_type, f.property_condition, f.timeline, f.details,
     lang, consent, consentText, ipHash,
     clean(request.headers.get("user-agent"), 300), (request.cf && request.cf.country) || "",
-    referrer ? referrer.type : null, referrer ? referrer.id : null, referrer ? referrer.name : null, heardFrom || null, token
+    referrer ? referrer.type : null, referrer ? referrer.id : null, referrer ? referrer.name : null, heardFrom || null, token, isTest ? "test" : "new"
   ).run();
   if (referrer) await recordReferral(env.DB, referrer, { id, ref, name: f.name, phone: f.phone, property_address: f.property_address });
 

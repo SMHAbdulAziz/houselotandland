@@ -80,7 +80,7 @@ export async function handleFinishApi(request, env, ctx, token, action, helpers)
         referrer_type = ?, referrer_id = ?, referrer_name = ?, step2_at = ? WHERE id = ?`)
       .bind(type, cond, tl, details, heardFrom || null, referrer ? referrer.type : null, referrer ? referrer.id : null, referrer ? referrer.name : null, now, lead.id).run();
     // A referral is recorded once per lead (the first time a referrer is named).
-    if (referrer && !lead.referrer_type) await recordReferral(env.DB, referrer, { id: lead.id, ref: lead.ref, name: lead.name, phone: lead.phone, property_address: lead.property_address });
+    if (referrer && !lead.referrer_type && lead.status !== "test") await recordReferral(env.DB, referrer, { id: lead.id, ref: lead.ref, name: lead.name, phone: lead.phone, property_address: lead.property_address });
     return json({ ok: true, ref: lead.ref }, 200, request);
   }
 
@@ -130,7 +130,7 @@ export async function sendLeadPhotos(env, lead) {
       await env.EMAIL.send({
         from: PHOTO_FROM, to: env.PHOTO_TO || PHOTO_TO_DEFAULT,
         replyTo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || "") ? lead.email : undefined,
-        subject: `Photos: ${street} (Ref ${lead.ref}), ${batch.length} photo${batch.length === 1 ? "" : "s"}${part}`,
+        subject: `${lead.status === "test" ? "TEST " : ""}Photos: ${street} (Ref ${lead.ref}), ${batch.length} photo${batch.length === 1 ? "" : "s"}${part}`,
         text: [
           `Photos sent from the website intake page for Ref ${lead.ref}.`, "",
           `Name: ${lead.name}`, `Phone: ${lead.phone}`, `Email: ${lead.email}`, `Property: ${lead.property_address}`,

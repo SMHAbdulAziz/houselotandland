@@ -125,6 +125,9 @@ ol.structs li b{display:block}
 .composer{display:grid;gap:10px}
 .composer textarea{min-height:260px;font-family:var(--f-mono);font-size:13px;line-height:1.55}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pick{width:30px;text-align:center}.pick input{width:16px;height:16px;cursor:pointer}
+tr.picked td{background:var(--warn-soft)}
+.bulkbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px;font-size:13.5px}
 .confirm{border:1px solid var(--warn);background:var(--warn-soft);color:var(--ink);border-radius:9px;padding:10px 12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13.5px}
 .status{font-size:13px;min-height:1.4em}
 .status.err{color:var(--bad)} .status.ok{color:var(--ok)}
@@ -455,10 +458,22 @@ table.leads{min-width:640px}
       <input id="dealSearch" type="search" placeholder="Search address, owner, phone, ref, notes…" aria-label="Search" autocomplete="off" style="max-width:320px;flex:1 1 220px">
       <div class="filters" id="stageFilters" role="group" aria-label="Filter by stage"></div>
     </div>
+    <div class="bulkbar" id="bulkBar" hidden>
+      <strong id="bulkCount">0 selected</strong>
+      <button class="btn small" id="bulkAll" type="button">Select all matching</button>
+      <button class="btn small" id="bulkNone" type="button">Clear</button>
+      <button class="btn small danger" id="bulkDel" type="button">Delete selected</button>
+    </div>
+    <div id="bulkConfirm" class="confirm" hidden style="margin:8px 0">
+      <span id="bulkMsg">Delete these leads for good?</span>
+      <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="bulkBlock" checked style="width:auto"> Ignore future calls from their phone numbers</label>
+      <button class="btn small danger" id="bulkYes" type="button">Delete</button><button class="btn small" id="bulkNo" type="button">Keep them</button>
+    </div>
+    <div class="status" id="bulkStatus" aria-live="polite"></div>
     <div class="tablewrap">
       <table class="deals">
         <thead><tr>
-          <th>Address</th><th>Stage</th><th>Type</th><th class="r">Acres</th><th class="r">Asking</th>
+          <th class="pick"><input type="checkbox" id="pickPage" aria-label="Select every lead on this page"></th><th>Address</th><th>Stage</th><th>Type</th><th class="r">Acres</th><th class="r">Asking</th>
           <th class="r">Chosen offer</th><th class="r">Cash out</th><th class="r">Your fee</th><th class="r">Free ac</th><th class="r">Buyers</th><th>Next touch</th>
         </tr></thead>
         <tbody id="dealRows"></tbody>
@@ -2132,17 +2147,20 @@ function searchMatch(rec, q, fields){
   return words.every(w => hay.includes(w) || (/^\d{3,}$/.test(w.replace(/\D/g,"")) && w.replace(/[^\d]/g,"").length === w.replace(/[-().\s]/g,"").length && digits.includes(w.replace(/\D/g,""))));
 }
 let dealPager = null;
+const picked = new Set(); let dealsShown = [], dealsOnPage = []; // leads ticked for Delete selected
 const DEAL_FIELDS = ["address","city","state","zip","county","sellerName","sellerPhone","sellerEmail","ref","notes","source","stage"];
 function renderDeals(){
   const q = $("dealSearch").value;
   const list = dealsSorted().filter(d=> (q ? true : state.filter==="All" ? true : state.filter==="Active" ? ACTIVE.has(d.stage||"Lead") : (d.stage||"Lead")===state.filter) && searchMatch(d, q, DEAL_FIELDS));
   const t = today();
   if(!dealPager) dealPager = makePager("dealPager", "hll_desk_rows", renderDeals, "btn small");
-  $("dealRows").innerHTML = dealPager.slice(list).map(d=>{
+  const shown = dealPager.slice(list);
+  $("dealRows").innerHTML = shown.map(d=>{
     const a = analyze(d);
     const m = matchesFor(d,a).filter(x=>x.strong).length;
     const due = d.nextTouch && d.nextTouch <= t && ACTIVE.has(d.stage||"Lead");
-    return `<tr class="row ${state.sel===d.id?"sel":""}" data-id="${esc(d.id)}" tabindex="0">
+    return `<tr class="row ${state.sel===d.id?"sel":""} ${picked.has(d.id)?"picked":""}" data-id="${esc(d.id)}" tabindex="0">
+      <td class="pick"><input type="checkbox" data-pick="${esc(d.id)}" ${picked.has(d.id)?"checked":""} aria-label="Select ${esc(d.address||"this lead")}"></td>
       <td><strong>${esc(d.address||"Untitled deal")}</strong>${d.example?' <span class="pill ex">Example</span>':""}${d.lang==="es"?' <span class="pill">ES</span>':""}${d.optOut?' <span class="pill bad">Opted out</span>':d.consent&&d.consent.status==="yes"?' <span class="pill go">OK to call</span>':""}${!d.hubId && isReal(d) && !hubKey(d) ? ' <span class="pill warn" title="The back office needs a city or ZIP to file this deal">Not in back office: add city or ZIP</span>' : ""}<div class="hint">${esc([d.city,d.county&&d.county+" Co.",d.source].filter(Boolean).join(" · "))}</div></td>
       <td>${stagePill(d.stage||"Lead")}</td><td>${esc(TYPES[d.type]||"")}</td>
       <td class="r num">${ac(num(d.acres))}</td><td class="r num">${kmoney(num(d.asking))}</td>
@@ -2152,6 +2170,7 @@ function renderDeals(){
       <td class="r num">${m}</td>
       <td>${d.nextTouch?`<span class="pill ${due?"bad":""}">${esc(d.nextTouch)}</span>`:"—"}</td></tr>`;
   }).join("");
+  dealsShown = list; dealsOnPage = shown.map(d=>d.id); renderBulk();
   $("dealsEmpty").hidden = list.length>0;
   if(!list.length && q) $("dealsEmpty").innerHTML = "Nothing matches that search.";
   else if(!list.length && Object.keys(state.deals).length) $("dealsEmpty").innerHTML = "No deals at this stage.";
@@ -2334,7 +2353,46 @@ function selectDeal(id){ state.sel = id; renderDeals(); renderBench(); if(adviso
 
 $("dealSearch").addEventListener("input", ()=>{ if(dealPager) dealPager.reset(); renderDeals(); });
 $("stageFilters").addEventListener("click", e=>{ const b=e.target.closest("[data-filter]"); if(!b) return; state.filter=b.dataset.filter; if(dealPager) dealPager.reset(); renderFilters(); renderDeals(); });
-$("dealRows").addEventListener("click", e=>{ const r=e.target.closest("tr[data-id]"); if(r) selectDeal(r.dataset.id); });
+$("dealRows").addEventListener("click", e=>{ const cb=e.target.closest("[data-pick]"); if(cb){ e.stopPropagation(); cb.checked ? picked.add(cb.dataset.pick) : picked.delete(cb.dataset.pick); cb.closest("tr").classList.toggle("picked", cb.checked); renderBulk(); return; } const r=e.target.closest("tr[data-id]"); if(r) selectDeal(r.dataset.id); });
+/* select several leads and delete them at once (spam calls). Two-click confirm; each delete follows the same rules as one Delete. */
+function renderBulk(){
+  for(const id of [...picked]) if(!state.deals[id]) picked.delete(id);
+  const n = picked.size; $("bulkBar").hidden = !n; if(!n) $("bulkConfirm").hidden = true;
+  $("bulkCount").textContent = `${n} selected`;
+  $("bulkAll").textContent = `Select all ${dealsShown.length} matching`; $("bulkAll").hidden = !dealsShown.length || dealsShown.every(d=>picked.has(d.id));
+  const pg = $("pickPage"), on = dealsOnPage.filter(id=>picked.has(id)).length;
+  pg.checked = !!dealsOnPage.length && on===dealsOnPage.length; pg.indeterminate = on>0 && on<dealsOnPage.length;
+}
+$("pickPage").addEventListener("change", e=>{ dealsOnPage.forEach(id=> e.target.checked ? picked.add(id) : picked.delete(id)); renderDeals(); });
+$("bulkAll").addEventListener("click", ()=>{ dealsShown.forEach(d=>picked.add(d.id)); renderDeals(); });
+$("bulkNone").addEventListener("click", ()=>{ picked.clear(); renderDeals(); });
+$("bulkDel").addEventListener("click", ()=>{
+  const ds = [...picked].map(id=>state.deals[id]).filter(Boolean), phones = ds.filter(d=>String(d.sellerPhone||"").replace(/\D/g,"").length>=10).length;
+  const live = ds.filter(d=>["Offer sent","Under contract","Marketing","Assigned","Closed"].includes(d.stage)).length;
+  $("bulkMsg").textContent = `Delete ${ds.length} lead${ds.length===1?"":"s"} for good?${live?` ${live} of them ${live===1?"is":"are"} past the Analyzing stage.`:""}`;
+  $("bulkBlock").closest("label").hidden = !phones; $("bulkConfirm").hidden = false;
+});
+$("bulkNo").addEventListener("click", ()=> $("bulkConfirm").hidden = true);
+$("bulkYes").addEventListener("click", async ()=>{
+  const ds = [...picked].map(id=>state.deals[id]).filter(Boolean); if(!ds.length) return;
+  $("bulkConfirm").hidden = true; $("bulkDel").disabled = true;
+  const block = !$("bulkBlock").closest("label").hidden && $("bulkBlock").checked;
+  if(block && db){
+    const nums = ds.map(d=>String(d.sellerPhone||"").replace(/\D/g,"").slice(-10)).filter(x=>x.length===10);
+    try{ const doc = await db.doc("config/blocked").get(); const have = doc.exists ? (doc.data().phones||[]) : [];
+      await db.doc("config/blocked").set({phones:[...new Set([...have, ...nums])].slice(-5000), at:new Date().toISOString()}); }catch(_){ notice("Couldn't save the ignored numbers. The leads will still be deleted."); }
+  }
+  let done = 0, failed = 0;
+  for(const d of ds){
+    setStatus("bulkStatus", `<span class="spin"></span> Deleting ${done+1} of ${ds.length}…`);
+    delete state.deals[d.id]; picked.delete(d.id); if(state.sel===d.id) state.sel = null;
+    hubDeleted(d);
+    if(db){ try{ await db.doc("deals/"+d.id).delete(); done++; }catch(_){ failed++; state.deals[d.id] = d; } } else done++;
+  }
+  $("bulkDel").disabled = false; renderAll();
+  setStatus("bulkStatus", `Deleted ${done} lead${done===1?"":"s"}${block?", and future calls from their numbers will be ignored":""}.${failed?` ${failed} couldn't be deleted; try again.`:""} The back office copies are removed in the background.`, failed?"err":"ok");
+  toast(`${done} deleted`);
+});
 $("dealRows").addEventListener("keydown", e=>{ if(e.key==="Enter"){ const r=e.target.closest("tr[data-id]"); if(r) selectDeal(r.dataset.id); }});
 $("newDealBtn").addEventListener("click", ()=>{
   const id = db ? db.collection("deals").doc().id : uid();
@@ -3294,6 +3352,8 @@ async function checkAgent(processed){
     const r = await mcp.callTool("ElevenLabs","agents_list_conversations",{agent_id:aid, page_size:50, summary_mode:"include", context:"Pull finished seller-line and callback conversations into Harvey's Deal Desk to log leads and consent."});
     ((r.payload && (r.payload.conversations || findArray(r.payload))) || []).forEach(c=>{ c._callback = aid===s.callbackAgentId; convs.push(c); });
   }
+  let blocked = new Set();
+  try{ const b = await db.doc("config/blocked").get(); if(b.exists) blocked = new Set(b.data().phones||[]); }catch(_){}
   for(const cv of convs){
     const cid = cv.conversation_id || cv.id; if(!cid || processed.has("e:"+cid)) continue;
     if(cv.status && cv.status !== "done") continue;
@@ -3309,6 +3369,7 @@ async function checkAgent(processed){
     let d = (ref && dealByRef(ref[0])) || dealByAddress(v("property_address")) || dealByPhone(anyPhone);
     const startUnix = (p.metadata && p.metadata.start_time_unix_secs) || cv.start_time_unix_secs;
     const at = startUnix ? new Date(startUnix*1000).toISOString() : new Date().toISOString();
+    if(!d && blocked.has(String(anyPhone||"").replace(/\D/g,"").slice(-10))){ processed.add("e:"+cid); continue; } // a number Harvey deleted as spam
     if(!d){
       if(cv._callback) continue;
       if(!v("property_address") && !v("seller_name") && !anyPhone && !validEmail(v("email"))) continue;
