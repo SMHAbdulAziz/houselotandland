@@ -314,11 +314,10 @@ function handleFormSubmission(form, formType) {
     trackEvent('form_submit', {
         form_id: form.id,
         form_type: formType,
-        property_type: formData.get('property-type'),
-        timeline: formData.get('timeline')
+        step: 1
     });
     
-    // Prepare data for submission
+    // Step 1 of 2 (Dec 29, 2026): only the basics. The Worker returns a finish token, and /finish asks for the rest.
     const data = {
         name: formData.get('name'),
         phone: formData.get('phone'),
@@ -327,19 +326,12 @@ function handleFormSubmission(form, formType) {
         'property-city': formData.get('property-city'),
         'property-state': formData.get('property-state'),
         'property-zip': formData.get('property-zip'),
-        'property-type': formData.get('property-type'),
-        'property-condition': formData.get('property-condition'),
-        timeline: formData.get('timeline'),
-        'property-details': formData.get('property-details'),
-        referrer: formData.get('referrer') || '',
-        referrer_other: formData.get('referrer') === 'other' ? (formData.get('referrer_other') || '') : '',
-        heard_from: formData.get('heard_from') || '',
-        heard_other: formData.get('heard_from') === 'other' ? (formData.get('heard_other') || '') : '',
         consent: formData.get('consent'),
         consent_text: (form.querySelector('#consent-text') || {}).textContent ? form.querySelector('#consent-text').textContent.replace(/\s+/g, ' ').trim() : '',
         hll_hp: formData.get('hll_hp') || '',
         lang: LANG_(),
         form_type: 'offer',
+        step: 1,
         source: 'Website'
     };
     
@@ -352,11 +344,16 @@ function handleFormSubmission(form, formType) {
     .then(response => response.json())
     .then(result => {
         if (result.result === 'success' || result.success) {
-            showFormSuccess(form, result.ref);
             trackEvent('form_success', {
                 form_id: form.id,
                 form_type: formType
             });
+            if (result.token) {
+                // Straight to step 2: the rest of the details and optional photos.
+                window.location.href = '/finish?t=' + encodeURIComponent(result.token) + (LANG_() === 'es' ? '&lang=es' : '');
+                return;
+            }
+            showFormSuccess(form, result.ref);
             setTimeout(() => {
                 form.reset();
                 resetFormToOriginal(form, submitButton, originalText);

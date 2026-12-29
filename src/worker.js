@@ -3,6 +3,8 @@
 //
 // POST /api/lead  — saves a website form submission to the D1 database "hll-leads".
 //                   Claude's hourly task reads new rows and adds them to the Wholesale Deal Desk.
+//                   The homepage cash-offer form is step 1 of 2 (Dec 29, 2026): it returns a finish token, and
+//                   /finish?t=<token> collects the rest and optional photos (/api/lead/<token>/*, src/intake.js).
 // POST /api/loan  — private money loan application (src/loan.js), table loan_apps.
 // /api/service, /order/*, /api/stripe/webhook — service orders and Stripe (src/services.js).
 
@@ -17,11 +19,12 @@ import { handleAffiliatesPublic, referrerFromLead, recordReferral } from "./affi
 import { shabbatStatus, closedMessage, TZ } from "../js/shabbat.js";
 import { normState, zipState } from "../js/hub-keys.js";
 import { loadAutomation, publicView } from "./automation.js";
+import { handleFinishApi, newFinishToken, sendPendingPhotos } from "./intake.js";
 
 // New-business actions refused from sunset Friday to sunset Saturday (Shabbat). Viewing orders, documents,
 // offer pages and "Find my offer" stays open, and Stripe webhooks are still recorded.
 // Back-office changes (/api/office/*, any method but GET) and worker applications are refused too.
-const NEW_BUSINESS = /^\/api\/(lead|loan|service|worker\/apply|offer\/[^/]+\/(choose|callback|owners)|sign\/[^/]+|order\/[^/]+\/(doc|approve)|office\/.+)$/;
+const NEW_BUSINESS = /^\/api\/(lead|lead\/[^/]+\/(details|photo|photos\/send)|loan|service|worker\/apply|offer\/[^/]+\/(choose|callback|owners)|sign\/[^/]+|order\/[^/]+\/(doc|approve)|office\/.+)$/;
 // Customer pages rendered by this Worker get the Shabbat notice (mode=access: nothing is hidden).
 const NOTICE_PAGES = /^\/(offer\/[^/]+|sign\/[^/]+|order\/[^/]+|find)\/?$/;
 
@@ -73,6 +76,11 @@ export default {
     }
     return res;
   },
+  // Cron (wrangler.jsonc triggers): email intake photos that were left unsent. Nothing goes out during Shabbat.
+  async scheduled(event, env, ctx) {
+    if (shabbatStatus().closed) return;
+    ctx.waitUntil(sendPendingPhotos(env));
+  },
 };
 
 async function route(request, env, ctx, url) {
@@ -95,6 +103,8 @@ async function route(request, env, ctx, url) {
       if (request.method !== "POST") return json({ success: false, message: "Method not allowed" }, 405, request);
       return handleLead(request, env);
     }
+    m = url.pathname.match(/^\/api\/lead\/([^/]+)(?:\/(details|photo|photos\/send))?$/);
+    if (m) return handleFinishApi(request, env, ctx, m[1], m[2] || "", { json, clean, HEARD_FROM, MAX_LEN });
     if (url.pathname === "/api/loan") return handleLoanApi(request, env);
     if (url.pathname === "/api/service" || url.pathname === "/api/service/status" || url.pathname === "/api/stripe/webhook" || url.pathname.startsWith("/api/order/")) return handleServiceApi(request, env, url);
     if (url.pathname.startsWith("/order/")) return handleOrderPage(request, env, url);
@@ -187,19 +197,20 @@ async function handleLead(request, env) {
 
   const id = "web_" + crypto.randomUUID();
   const ref = makeRef();
+  const token = formType === "offer" ? newFinishToken() : null; // step 2 link (/finish?t=...), also put in the confirmation email
   await env.DB.prepare(
-    `INSERT INTO leads (id, ref, created_at, form_type, name, phone, email, property_address, property_type, property_condition, timeline, details, lang, consent, consent_text, ip_hash, user_agent, country, referrer_type, referrer_id, referrer_name, heard_from)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO leads (id, ref, created_at, form_type, name, phone, email, property_address, property_type, property_condition, timeline, details, lang, consent, consent_text, ip_hash, user_agent, country, referrer_type, referrer_id, referrer_name, heard_from, finish_token)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id, ref, new Date().toISOString(), formType,
     f.name, f.phone, f.email, f.property_address, f.property_type, f.property_condition, f.timeline, f.details,
     lang, consent, consentText, ipHash,
     clean(request.headers.get("user-agent"), 300), (request.cf && request.cf.country) || "",
-    referrer ? referrer.type : null, referrer ? referrer.id : null, referrer ? referrer.name : null, heardFrom || null
+    referrer ? referrer.type : null, referrer ? referrer.id : null, referrer ? referrer.name : null, heardFrom || null, token
   ).run();
   if (referrer) await recordReferral(env.DB, referrer, { id, ref, name: f.name, phone: f.phone, property_address: f.property_address });
 
-  return json({ success: true, result: "success", ref }, 200, request);
+  return json({ success: true, result: "success", ref, ...(token ? { token } : {}) }, 200, request);
 }
 
 function clean(v, max = 500) {
@@ -227,8 +238,8 @@ function cors(request) {
     Vary: "Origin",
   };
 }
-function json(obj, status, request) {
-  return new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json; charset=utf-8", ...cors(request) } });
+function json(obj, status, request, extra = {}) {
+  return new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json; charset=utf-8", ...cors(request), ...extra } });
 }
 
 // GET /api/automation: what the scheduled searches may do (back office Settings tab, owner only; src/automation.js).

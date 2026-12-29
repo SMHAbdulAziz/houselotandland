@@ -62,6 +62,35 @@
         .home .form-card { background: #fff !important; border-radius: 16px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.45); border-top: 4px solid var(--gold); }
         .home .form-card h3 { color: var(--ink); }
         .home .form-card label { color: var(--body); }
+        /* Hero (Dec 29, 2026): carousel and the short step-1 form side by side at the same height; the headline spans the page below. */
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+        .home .hero-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 32px; }
+        .home .hero-left { gap: 0; }
+        .home .hero-form { display: flex; align-items: stretch; }
+        .home .form-card { max-width: none; padding: 18px 22px 12px; display: flex; flex-direction: column; justify-content: center; }
+        .home .form-card .form-header { margin-bottom: 8px; }
+        .home .form-card .form-header h3 { font-size: 1.45rem; margin-bottom: 2px; }
+        .home .form-card .form-subtitle { margin-bottom: 0; font-size: .82rem; }
+        .home .offer-form .form-group { margin-bottom: 10px; }
+        .home .offer-form .form-group label, .home .offer-form .addr-fields legend { margin-bottom: 3px; font-size: .82rem; }
+        .home .offer-form input, .home .offer-form select { padding: 8px 11px; font-size: .95rem; }
+        .home .offer-form .addr-fields { margin-bottom: 10px; }
+        .home .offer-form .addr-fields .form-group { margin-bottom: 8px; }
+        /* Neutral borders until a field is checked (js/main.js adds .error); empty required fields no longer start out red. */
+        .home .offer-form :is(input, select):is(:invalid, :valid) { border-color: #cbd5e1; }
+        .home .offer-form :is(input, select):focus { border-color: var(--blue); }
+        .home .offer-form .error { border-color: #ef4444 !important; }
+        .hx-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+        @media (max-width: 560px) { .hx-row2 { grid-template-columns: 1fr; gap: 0; } }
+        .home .offer-form .checkbox-group { margin-bottom: 8px; }
+        .home .offer-form .btn-full { padding-top: 11px; padding-bottom: 11px; }
+        .home .form-card .hx-find { margin-top: 8px; padding-top: 8px; font-size: .86rem; }
+        .home .offer-form .checkbox-label { font-size: .74rem; line-height: 1.35; color: var(--muted); }
+        .home .offer-form .form-disclaimer { margin: 6px 0 0; font-size: .78rem; text-align: center; color: var(--muted); }
+        .home .hero-text { margin-top: 44px; text-align: center; }
+        .home .hero-text .hero-subtitle { max-width: 760px; margin-left: auto; margin-right: auto; }
+        .home .hero-text .hero-buttons, .home .hero-text .hx-ticks { justify-content: center; }
+        @media (max-width: 900px) { .home .hero-content { grid-template-columns: 1fr; } .home .hero-text { margin-top: 28px; } }
         .home .form-subtitle { color: var(--muted) !important; }
         .home .form-disclaimer { color: var(--muted) !important; }
         .hx-find { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .92rem; color: var(--body); text-align: center; }
@@ -257,32 +286,7 @@
                             <button class="carousel-arrow right" id="carousel-next" aria-label="Next slide">&#10095;</button>
                         </div>
                         <div class="carousel-dots" id="carousel-dots"></div>
-                    </div>
-                    <div class="hero-text">
-                        <span class="hx-tag"><i class="fas fa-map-marker-alt"></i> <span>Local Dallas-Fort Worth buyer</span></span>
-                        <h1 class="hero-title">
-                            We Buy Houses <span class="highlight">Fast</span> and in Any Condition!
-                        </h1>
-                        <p class="hero-subtitle">
-                            Get a no-obligation cash offer for your house, lot, or land.
-                            We buy properties in any condition - vacant or occupied.
-                        </p>
-                        <div class="hero-buttons">
-                            <a href="#offer-form" class="btn btn-primary">
-                                <i class="fas fa-dollar-sign"></i>
-                                Get Cash Offer
-                            </a>
-                            <a href="tel:214-702-1519" class="btn btn-secondary">
-                                <i class="fas fa-phone"></i>
-                                Call Now
-                            </a>
-                        </div>
-                        <div class="hx-ticks">
-                            <span><i class="fas fa-check"></i>No repairs or cleaning</span>
-                            <span><i class="fas fa-check"></i>No agent commissions</span>
-                            <span><i class="fas fa-check"></i>You pick the closing date</span>
-                        </div>
-                    </div>
+                </div>
                 </div>
                 <div class="hero-form">
                     <div class="form-card">
@@ -290,34 +294,36 @@
                             <h3>Get Your Free Cash Offer</h3>
                             <p class="form-subtitle">No Obligation • 24-Hour Response • As-Is Properties</p>
                         </div>
+                        <!-- Step 1 of 2 (Dec 29, 2026): just the basics. /finish asks for the rest and optional photos. -->
                         <form id="offer-form" class="offer-form">
                             <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="hll_hp" tabindex="-1" autocomplete="off" aria-hidden="true"></div>
-
                             <div class="form-group">
                                 <label for="name">Full Name *</label>
-                                <input type="text" id="name" name="name" placeholder="Enter your full name" required>
+                                <input type="text" id="name" name="name" placeholder="Enter your full name" autocomplete="name" required>
                             </div>
-                            <div class="form-group">
-                                <label for="phone">Phone Number *</label>
-                                <input type="tel" id="phone" name="phone" placeholder="(555) 123-4567" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="email">Email Address *</label>
-                                <input type="email" id="email" name="email" placeholder="your@email.com" required>
+                            <div class="hx-row2">
+                                <div class="form-group">
+                                    <label for="phone">Phone Number *</label>
+                                    <input type="tel" id="phone" name="phone" placeholder="(555) 123-4567" autocomplete="tel" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="email">Email Address *</label>
+                                    <input type="email" id="email" name="email" placeholder="your@email.com" autocomplete="email" required>
+                                </div>
                             </div>
                             <fieldset class="addr-fields">
                                 <legend>Property Address *</legend>
                                 <div class="form-group">
-                                    <label for="property-street">Street address *</label>
-                                    <input type="text" id="property-street" name="property-street" placeholder="1234 Main St" autocomplete="address-line1" maxlength="160" required>
+                                    <label for="property-street" class="sr-only">Street address *</label>
+                                    <input type="text" id="property-street" name="property-street" placeholder="Street address, like 1234 Main St" autocomplete="address-line1" maxlength="160" required>
                                 </div>
                                 <div class="addr-row">
                                     <div class="form-group addr-city">
-                                        <label for="property-city">City *</label>
-                                        <input type="text" id="property-city" name="property-city" placeholder="Dallas" autocomplete="address-level2" maxlength="80" required>
+                                        <label for="property-city" class="sr-only">City *</label>
+                                        <input type="text" id="property-city" name="property-city" placeholder="City" autocomplete="address-level2" maxlength="80" required>
                                     </div>
                                     <div class="form-group addr-state">
-                                        <label for="property-state">State *</label>
+                                        <label for="property-state" class="sr-only">State *</label>
                                         <select id="property-state" name="property-state" autocomplete="address-level1" required>
                                         <option value="AL">Alabama</option>
                                         <option value="AK">Alaska</option>
@@ -374,107 +380,11 @@
                                         </select>
                                     </div>
                                     <div class="form-group addr-zip">
-                                        <label for="property-zip">ZIP code *</label>
-                                        <input type="text" id="property-zip" name="property-zip" placeholder="75201" inputmode="numeric" autocomplete="postal-code" maxlength="10" required>
+                                        <label for="property-zip" class="sr-only">ZIP code *</label>
+                                        <input type="text" id="property-zip" name="property-zip" placeholder="ZIP" inputmode="numeric" autocomplete="postal-code" maxlength="10" required>
                                     </div>
                                 </div>
                             </fieldset>
-                            <div class="form-group">
-                                <label for="property-type">Property Type *</label>
-                                <select id="property-type" name="property-type" required>
-                                    <option value="">Select property type</option>
-                                    <option value="single-family">Single Family Home</option>
-                                    <option value="multi-family">Multi-Family</option>
-                                    <option value="condo">Condo/Townhouse</option>
-                                    <option value="land">Land/Lot</option>
-                                    <option value="commercial">Commercial</option>
-                                    <option value="other">Other</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label for="property-condition">Property Condition *</label>
-                                <select id="property-condition" name="property-condition" required>
-                                    <option value="">Select condition</option>
-                                    <option value="excellent">Excellent</option>
-                                    <option value="good">Good</option>
-                                    <option value="fair">Fair</option>
-                                    <option value="poor">Poor</option>
-                                    <option value="distressed">Distressed</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label for="timeline">When do you need to sell? *</label>
-                                <select id="timeline" name="timeline" required>
-                                    <option value="">Select timeline</option>
-                                    <option value="asap">ASAP (within 30 days)</option>
-                                    <option value="1-3-months">1-3 months</option>
-                                    <option value="3-6-months">3-6 months</option>
-                                    <option value="6-plus-months">6+ months</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label for="property-details">Additional Details</label>
-                                <textarea id="property-details" name="property-details" placeholder="Tell us more about your property, situation, or any questions you have..." rows="3"></textarea>
-                            </div>
-                            <div class="form-group">
-                                <label for="referrer">Who referred you to us? *</label>
-                                <select id="referrer" name="referrer" required>
-                                    <option value="">Select one</option>
-                                    <option value="none">No one referred me</option>
-                                    <option value="other">Other</option>
-                                </select>
-                            </div>
-                            <div class="form-group" id="referrer-other-group" hidden>
-                                <label for="referrer-other">Referrer's name *</label>
-                                <input type="text" id="referrer-other" name="referrer_other" placeholder="Name of the person who referred you" maxlength="120" autocomplete="off">
-                            </div>
-                            <div class="form-group">
-                                <label for="heard-from">How did you hear about us?</label>
-                                <select id="heard-from" name="heard_from">
-                                    <option value="">Select one (optional)</option>
-                                    <optgroup label="Social media">
-                                        <option value="facebook">Facebook</option>
-                                        <option value="instagram">Instagram</option>
-                                        <option value="tiktok">TikTok</option>
-                                        <option value="youtube">YouTube</option>
-                                        <option value="nextdoor">Nextdoor</option>
-                                        <option value="linkedin">LinkedIn</option>
-                                        <option value="x">X (Twitter)</option>
-                                    </optgroup>
-                                    <optgroup label="Online search">
-                                        <option value="google">Google search</option>
-                                        <option value="google-maps">Google Maps / Google Business Profile</option>
-                                        <option value="other-search">Bing, Yahoo or another search engine</option>
-                                        <option value="ai">ChatGPT or another AI assistant</option>
-                                    </optgroup>
-                                    <optgroup label="Websites and listings">
-                                        <option value="zillow">Zillow, Realtor.com or another real estate site</option>
-                                        <option value="craigslist">Craigslist</option>
-                                        <option value="marketplace">Facebook Marketplace</option>
-                                    </optgroup>
-                                    <optgroup label="Mail, phone and signs">
-                                        <option value="mail">Letter or postcard in the mail</option>
-                                        <option value="text">Text message</option>
-                                        <option value="call">Phone call</option>
-                                        <option value="sign">Yard sign or roadside sign</option>
-                                        <option value="vehicle">Sign on a vehicle</option>
-                                        <option value="flyer">Flyer or door hanger</option>
-                                        <option value="media">Radio, TV or podcast</option>
-                                        <option value="event">Event, workshop or seminar</option>
-                                    </optgroup>
-                                    <optgroup label="People">
-                                        <option value="friend">Friend or family</option>
-                                        <option value="agent">Real estate agent</option>
-                                        <option value="investor">Another investor</option>
-                                        <option value="past">I've worked with you before</option>
-                                    </optgroup>
-                                    <option value="other">Other</option>
-                                </select>
-                            </div>
-                            <div class="form-group" id="heard-other-group" hidden>
-                                <label for="heard-other">Where did you hear about us?</label>
-                                <input type="text" id="heard-other" name="heard_other" placeholder="Tell us where" maxlength="120" autocomplete="off">
-                            </div>
                             <div class="form-group checkbox-group">
                                 <label class="checkbox-label">
                                     <input type="checkbox" id="consent" name="consent" required>
@@ -488,13 +398,38 @@
                             </button>
                             <p class="form-disclaimer">
                                 <i class="fas fa-shield-alt"></i>
-                                Your information is secure and will never be shared with third parties.
+                                Takes 30 seconds. Next, you can tell us more and add photos if you like.
                             </p>
                         </form>
                         <div class="hx-find">Already have a reference number? <a href="/find">Find My Offer</a></div>
                     </div>
                 </div>
             </div>
+                <div class="hero-text">
+                    <span class="hx-tag"><i class="fas fa-map-marker-alt"></i> <span>Local Dallas-Fort Worth buyer</span></span>
+                    <h1 class="hero-title">
+                        We Buy Houses <span class="highlight">Fast</span> and in Any Condition!
+                    </h1>
+                    <p class="hero-subtitle">
+                        Get a no-obligation cash offer for your house, lot, or land.
+                        We buy properties in any condition - vacant or occupied.
+                    </p>
+                    <div class="hero-buttons">
+                        <a href="#offer-form" class="btn btn-primary">
+                            <i class="fas fa-dollar-sign"></i>
+                            Get Cash Offer
+                        </a>
+                        <a href="tel:214-702-1519" class="btn btn-secondary">
+                            <i class="fas fa-phone"></i>
+                            Call Now
+                        </a>
+                    </div>
+                    <div class="hx-ticks">
+                        <span><i class="fas fa-check"></i>No repairs or cleaning</span>
+                        <span><i class="fas fa-check"></i>No agent commissions</span>
+                        <span><i class="fas fa-check"></i>You pick the closing date</span>
+                    </div>
+                </div>
         </div>
     </section>
 

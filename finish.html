@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finish your cash offer request | House Lot &amp; Land Sales Co. LLC</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/x-icon" href="images/favicon.ico">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/finish.css">
+</head>
+<!-- Step 2 of the cash-offer intake (Dec 29, 2026). Opened right after the homepage form, or later from the link in the
+     confirmation email (/finish?t=<token>). Script: js/finish.js. API: /api/lead/<token>/* (src/intake.js). -->
+<body class="fx">
+  <header class="header">
+    <nav class="navbar">
+      <div class="container">
+        <div class="nav-brand"><a href="index.html" class="logo-crop"><img src="images/Menu-Logo.png" alt="House Lot & Land Sales Co. LLC" class="logo"></a></div>
+        <div class="nav-contact">
+          <a href="tel:214-702-1519" class="phone-link"><i class="fas fa-phone"></i><span>214-702-1519</span></a>
+          <button type="button" class="lang-toggle" data-lang-toggle aria-label="Ver este sitio en español">Español</button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="fx-main">
+    <div class="fx-wrap">
+      <ol class="fx-steps" aria-label="Progress">
+        <li class="done"><span><i class="fas fa-check"></i></span>Your contact info</li>
+        <li class="now"><span>2</span>About the property</li>
+        <li><span>3</span>Your offer</li>
+      </ol>
+
+      <div class="fx-card" id="fx-loading"><p class="fx-muted">Loading…</p></div>
+
+      <div class="fx-card" id="fx-bad" hidden>
+        <h1>We couldn't open this page</h1>
+        <p id="fx-bad-msg">This link isn't valid.</p>
+        <p>Please call us at <a href="tel:214-702-1519">214-702-1519</a> or <a href="index.html#offer-form">start a new request</a>.</p>
+      </div>
+
+      <div class="fx-card" id="fx-form-card" hidden>
+        <div class="fx-head">
+          <h1><span data-greet>Thank you!</span> We received your request.</h1>
+          <p class="fx-ref">Your reference number is <strong data-ref>HL-</strong></p>
+          <p class="fx-addr"><i class="fas fa-map-marker-alt"></i> <span data-addr></span></p>
+          <p class="fx-muted">A few quick questions help us make you a better offer. Your request is already saved, so if you need to stop now, use the link in your confirmation email to finish later.</p>
+        </div>
+        <form id="details-form" class="fx-form">
+          <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="hll_hp" tabindex="-1" autocomplete="off" aria-hidden="true"></div>
+          <div class="fx-grid">
+            <div class="form-group">
+                <label for="property-type">Property Type *</label>
+                <select id="property-type" name="property-type" required>
+                    <option value="">Select property type</option>
+                    <option value="single-family">Single Family Home</option>
+                    <option value="multi-family">Multi-Family</option>
+                    <option value="condo">Condo/Townhouse</option>
+                    <option value="land">Land/Lot</option>
+                    <option value="commercial">Commercial</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="property-condition">Property Condition *</label>
+                <select id="property-condition" name="property-condition" required>
+                    <option value="">Select condition</option>
+                    <option value="excellent">Excellent</option>
+                    <option value="good">Good</option>
+                    <option value="fair">Fair</option>
+                    <option value="poor">Poor</option>
+                    <option value="distressed">Distressed</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="timeline">When do you need to sell? *</label>
+                <select id="timeline" name="timeline" required>
+                    <option value="">Select timeline</option>
+                    <option value="asap">ASAP (within 30 days)</option>
+                    <option value="1-3-months">1-3 months</option>
+                    <option value="3-6-months">3-6 months</option>
+                    <option value="6-plus-months">6+ months</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="referrer">Who referred you to us? *</label>
+                <select id="referrer" name="referrer" required>
+                    <option value="">Select one</option>
+                    <option value="none">No one referred me</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group" id="referrer-other-group" hidden>
+                <label for="referrer-other">Referrer's name *</label>
+                <input type="text" id="referrer-other" name="referrer_other" placeholder="Name of the person who referred you" maxlength="120" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="heard-from">How did you hear about us?</label>
+                <select id="heard-from" name="heard_from">
+                    <option value="">Select one (optional)</option>
+                    <optgroup label="Social media">
+                        <option value="facebook">Facebook</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="tiktok">TikTok</option>
+                        <option value="youtube">YouTube</option>
+                        <option value="nextdoor">Nextdoor</option>
+                        <option value="linkedin">LinkedIn</option>
+                        <option value="x">X (Twitter)</option>
+                    </optgroup>
+                    <optgroup label="Online search">
+                        <option value="google">Google search</option>
+                        <option value="google-maps">Google Maps / Google Business Profile</option>
+                        <option value="other-search">Bing, Yahoo or another search engine</option>
+                        <option value="ai">ChatGPT or another AI assistant</option>
+                    </optgroup>
+                    <optgroup label="Websites and listings">
+                        <option value="zillow">Zillow, Realtor.com or another real estate site</option>
+                        <option value="craigslist">Craigslist</option>
+                        <option value="marketplace">Facebook Marketplace</option>
+                    </optgroup>
+                    <optgroup label="Mail, phone and signs">
+                        <option value="mail">Letter or postcard in the mail</option>
+                        <option value="text">Text message</option>
+                        <option value="call">Phone call</option>
+                        <option value="sign">Yard sign or roadside sign</option>
+                        <option value="vehicle">Sign on a vehicle</option>
+                        <option value="flyer">Flyer or door hanger</option>
+                        <option value="media">Radio, TV or podcast</option>
+                        <option value="event">Event, workshop or seminar</option>
+                    </optgroup>
+                    <optgroup label="People">
+                        <option value="friend">Friend or family</option>
+                        <option value="agent">Real estate agent</option>
+                        <option value="investor">Another investor</option>
+                        <option value="past">I've worked with you before</option>
+                    </optgroup>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group" id="heard-other-group" hidden>
+                <label for="heard-other">Where did you hear about us?</label>
+                <input type="text" id="heard-other" name="heard_other" placeholder="Tell us where" maxlength="120" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="property-details">Anything else we should know?</label>
+                <textarea id="property-details" name="property-details" placeholder="Tell us more about your property, situation, or any questions you have..." rows="4"></textarea>
+            </div>
+          </div>
+
+          <div class="fx-photos">
+            <div class="fx-photos-head">
+              <strong>Photos of the property</strong> <span class="fx-opt">(optional)</span>
+              <p class="fx-muted">Inside or outside, any condition. Up to 12 photos.</p>
+            </div>
+            <label class="fx-drop" for="photo-input">
+              <i class="fas fa-camera"></i>
+              <span>Add photos</span>
+              <input type="file" id="photo-input" accept="image/*" multiple>
+            </label>
+            <div class="fx-thumbs" id="fx-thumbs"></div>
+            <p class="fx-muted" id="fx-photo-note" hidden></p>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full" id="fx-submit"><i class="fas fa-paper-plane"></i> Send my details</button>
+          <p class="fx-progress fx-muted" id="fx-progress" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <div class="fx-card fx-done" id="fx-done" hidden>
+        <i class="fas fa-check-circle"></i>
+        <h1>All set. Thank you!</h1>
+        <p class="fx-ref">Reference number <strong data-ref>HL-</strong></p>
+        <p><strong>What happens next?</strong></p>
+        <ul>
+          <li>We'll review your property details and photos.</li>
+          <li>You'll receive your written offer options within one business day.</li>
+          <li>No obligation: you decide if an offer works for you.</li>
+        </ul>
+        <p class="fx-muted">Need to add something? Use the link in your confirmation email, or call <a href="tel:214-702-1519">214-702-1519</a>.</p>
+        <p><a href="index.html" class="btn btn-secondary fx-home">Back to the home page</a></p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-bottom"><p>&copy; 2026 House Lot &amp; Land Sales Co. LLC · <a href="tel:214-702-1519">214-702-1519</a> · <a href="mailto:houselotandland+website@gmail.com">houselotandland+website@gmail.com</a> · <a href="terms.html">Terms of Use</a> · <a href="privacy.html">Privacy Policy</a></p></div>
+    </div>
+  </footer>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/finish.js"></script>
+  <script type="module" src="js/shabbat-banner.js"></script>
+</body>
+</html>

@@ -19,6 +19,11 @@
   // they are not secrets. Until both are set, /office shows "locked". OFFICE_EMAILS (comma list) optionally narrows who
   // the Access policy already allows; leave it empty to rely on the Access policy alone.
   "ai": { "binding": "AI" },
-  "vars": { "ACCESS_TEAM_DOMAIN": "houselotandland.cloudflareaccess.com", "ACCESS_AUD": "6ca563b888772f8fa15d4a8c6ca7bd530b21e3c93ed472d56920a0987fc2c368", "OFFICE_EMAILS": "", "BRIDGE_URL": "https://msg.houselotandland.org" },
+  "vars": { "ACCESS_TEAM_DOMAIN": "houselotandland.cloudflareaccess.com", "ACCESS_AUD": "6ca563b888772f8fa15d4a8c6ca7bd530b21e3c93ed472d56920a0987fc2c368", "OFFICE_EMAILS": "", "BRIDGE_URL": "https://msg.houselotandland.org", "PHOTO_TO": "houselotandland+photos@gmail.com" },
+  // Intake photos (/finish, src/intake.js) are emailed to PHOTO_TO through Cloudflare Email Service. On the Workers Free
+  // plan it sends only to verified destination addresses: houselotandland.org must be onboarded in Email Service and
+  // PHOTO_TO verified (Compute > Email Service). Until then photos wait in D1 table lead_photos and the cron retries.
+  "send_email": [{ "name": "EMAIL" }],
+  "triggers": { "crons": ["*/20 * * * *"] },
   "observability": { "enabled": true }
 }
