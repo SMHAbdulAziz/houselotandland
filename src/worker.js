@@ -19,6 +19,7 @@ import { handleAffiliatesPublic, referrerFromLead, recordReferral } from "./affi
 import { shabbatStatus, closedMessage, TZ } from "../js/shabbat.js";
 import { normState, zipState } from "../js/hub-keys.js";
 import { loadAutomation, publicView } from "./automation.js";
+import { handleBlog } from "./blog/blog.js";
 import { handleFinishApi, newFinishToken, sendPendingPhotos } from "./intake.js";
 
 // New-business actions refused from sunset Friday to sunset Saturday (Shabbat). Viewing orders, documents,
@@ -85,6 +86,7 @@ export default {
 
 async function route(request, env, ctx, url) {
     if (url.pathname === "/find" || url.pathname === "/find/") return handleFindPage(request);
+    if (url.pathname === "/blog" || url.pathname.startsWith("/blog/")) return handleBlog(request, env, url);
     let sm = url.pathname.match(/^\/sign\/([^/]+)\/?$/);
     if (sm && request.method === "GET") return handleSignPage(request, env, sm[1]);
     sm = url.pathname.match(/^\/api\/sign\/([^/]+)$/);

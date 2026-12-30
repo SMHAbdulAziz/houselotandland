@@ -22,10 +22,21 @@
     <nav class="navbar">
       <div class="container">
         <div class="nav-brand"><a href="index.html" class="logo-crop"><img src="images/Menu-Logo.png" alt="House Lot & Land Sales Co. LLC" class="logo"></a></div>
+        <div class="nav-menu" id="nav-menu"><ul class="nav-list">
+<li class="nav-item"><a href="/#home" class="nav-link">Home</a></li>
+<li class="nav-item"><a href="/#services" class="nav-link">Services</a></li>
+<li class="nav-item"><a href="/funding.html" class="nav-link">Investor Funding</a></li>
+<li class="nav-item"><a href="/#how-it-works" class="nav-link">How It Works</a></li>
+<li class="nav-item"><a href="/blog" class="nav-link">Blog</a></li>
+<li class="nav-item"><a href="/#faq" class="nav-link">FAQ</a></li>
+<li class="nav-item"><a href="/#contact" class="nav-link">Contact</a></li>
+<li class="nav-item"><a href="/find" class="nav-link">Find My Offer</a></li>
+</ul></div>
         <div class="nav-contact">
           <a href="tel:214-702-1519" class="phone-link"><i class="fas fa-phone"></i><span>214-702-1519</span></a>
           <button type="button" class="lang-toggle" data-lang-toggle aria-label="Ver este sitio en español">Español</button>
         </div>
+      <div class="nav-toggle" id="nav-toggle"><span class="bar"></span><span class="bar"></span><span class="bar"></span></div>
       </div>
     </nav>
   </header>
@@ -196,6 +207,7 @@
   </footer>
 
   <script src="js/i18n.js"></script>
+<script>(function(){var b=document.getElementById("nav-toggle"),m=document.getElementById("nav-menu");b.addEventListener("click",function(){m.classList.toggle("active")});m.addEventListener("click",function(){m.classList.remove("active")})})();</script>
   <script src="js/finish.js"></script>
   <script type="module" src="js/shabbat-banner.js"></script>
 </body>

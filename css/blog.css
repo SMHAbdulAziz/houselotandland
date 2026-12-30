@@ -1,0 +1,43 @@
+/* Blog pages (src/blog/blog.js). Uses the tokens in pages.css. */
+.bl-narrow { max-width: 740px; margin: 0 auto; padding: 0 16px; }
+.bl-top { background: linear-gradient(160deg, var(--navy) 0%, var(--navy-2) 100%); padding: calc(80px + 48px) 0 44px; }
+.bl-top h1 { color: #fff; font-size: clamp(2rem, 4.4vw, 3rem); line-height: 1.14; margin: 0 0 .7rem; text-wrap: balance; }
+.px .bl-top p { color: rgba(255,255,255,.82); margin: 0; font-size: 1.05rem; }
+.bl-top .btn-gold { margin-top: 12px; }
+.bl-back { display: inline-block; color: #fcd34d; font-weight: 600; font-size: .95rem; text-decoration: none; margin-bottom: 14px; }
+.bl-back:hover { text-decoration: underline; }
+.bl-list { padding: 36px 0 64px; }
+.bl-list.alt { background: var(--soft); }
+.bl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+.bl-chips a { padding: .5rem .95rem; border: 1px solid #cbd5e1; border-radius: 999px; color: var(--body); font-weight: 500; font-size: .92rem; text-decoration: none; background: #fff; }
+.bl-chips a:hover { border-color: var(--blue); color: var(--blue-d); }
+.bl-chips a[aria-current] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.bl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 18px; }
+.bl-card { position: relative; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; transition: border-color .2s; }
+.bl-card:hover { border-color: var(--blue); }
+.bl-topic { color: var(--blue-d); font-weight: 600; font-size: .87rem; }
+.bl-card h2 { font-size: 1.32rem; line-height: 1.28; margin: 8px 0; }
+.bl-card h2 a { color: var(--ink); text-decoration: none; }
+.bl-card h2 a::after { content: ""; position: absolute; inset: 0; }
+.bl-card p { font-size: .96rem; margin: 0 0 14px; }
+.bl-date { margin-top: auto; color: var(--muted); font-size: .87rem; }
+.bl-pager { display: grid; grid-template-columns: 1fr auto 1fr; margin-top: 28px; color: var(--muted); }
+.bl-pager :last-child { text-align: right; }
+.bl-pager a { color: var(--blue-d); font-weight: 600; }
+.bl-body { padding-top: 38px; padding-bottom: 56px; font-size: 1.08rem; line-height: 1.75; }
+.bl-body p, .bl-body ul, .bl-body ol { margin: 0 0 1.15rem; }
+.bl-body h2 { font-size: 1.5rem; color: var(--ink); margin: 2rem 0 .7rem; }
+.bl-body ul, .bl-body ol { padding-left: 1.4rem; }
+.bl-body li { margin-bottom: .5rem; }
+.bl-body li.todo { list-style: "☐  "; }
+.bl-body a { color: var(--blue-d); text-decoration: underline; text-underline-offset: 2px; }
+.bl-body .tbl { overflow-x: auto; margin: 0 0 1.4rem; }
+.bl-body table { width: 100%; border-collapse: collapse; font-size: .97rem; line-height: 1.5; }
+.bl-body th, .bl-body td { text-align: left; vertical-align: top; padding: .65rem .75rem; border-bottom: 1px solid var(--line); }
+.bl-body th { background: var(--soft); color: var(--ink); }
+.bl-cta { background: #eff6ff; border-radius: 12px; padding: 20px 22px; margin: 2rem 0 1.4rem; }
+.bl-cta p { margin: 0; color: #1e3a8a; }
+.px .bl-disc { font-size: .88rem; line-height: 1.6; color: var(--muted); margin: 0; }
+.bl-card a:focus-visible, .bl-chips a:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+/* Phone menu: open under the header (the shared rule places it below the screen). */
+@media (max-width: 768px) { .px .nav-menu { top: 72px; transform: translateY(-12px); } .px .nav-menu.active { transform: none; } }

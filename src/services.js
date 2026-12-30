@@ -10,6 +10,7 @@
 // Without STRIPE_SECRET_KEY, orders are saved as awaiting_payment and Harvey invoices them.
 // Legal documents stay DRAFT (and real customers join a waitlist) until settings.legal_templates_approved = 'true'.
 
+import { siteHeader } from "./menu.js";
 import { HOMESTEAD, CURB, CURB_LOT, CURB_ADDONS, curbLaborGuide, CONTRACT_PLANS, DOCS, watchQuote, curbTotal, homesteadTotal, WATCH } from "../js/services-catalog.js";
 import { homesteadDocs, contractDoc, printable, esc, DISCLAIMER } from "./legaldocs.js";
 import { shabbatStatus, isShabbatDate, fmtTime } from "../js/shabbat.js";
@@ -450,7 +451,6 @@ function html(s, status = 200) { return new Response(s, { status, headers: { "co
 function page(title, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · House Lot &amp; Land</title><meta name="robots" content="noindex">
 <style>:root{color-scheme:light}body{margin:0;background:#f1f5f9;font:16px/1.6 Inter,system-ui,sans-serif;color:#334155}
-header{background:#0b1730;color:#fff;padding:14px 16px;font-weight:700}header a{color:#fff;text-decoration:none}
 main{max-width:760px;margin:28px auto;background:#fff;border-radius:16px;padding:28px;box-shadow:0 10px 30px -12px rgba(15,23,42,.2)}
 @media(max-width:800px){main{margin:16px;padding:20px}}
 h1{color:#0f172a;font:700 1.6rem Georgia,serif;margin:0 0 6px}h2{color:#0f172a;font-size:1.2rem;margin:20px 0 6px}h3{color:#0f172a;font-size:1rem;margin:18px 0 6px}
@@ -459,5 +459,5 @@ h1{color:#0f172a;font:700 1.6rem Georgia,serif;margin:0 0 6px}h2{color:#0f172a;f
 .kv{display:grid;gap:6px;margin:12px 0}.kv div{display:flex;justify-content:space-between;border-bottom:1px dashed #e2e8f0;padding:6px 0}.kv b{color:#0f172a}
 label{display:grid;gap:4px;margin:10px 0;font-weight:500;color:#1e293b;font-size:.93rem}input,select,textarea{font:inherit;padding:.6rem .7rem;border:1px solid #cbd5e1;border-radius:8px}textarea{min-height:80px}
 .disc{margin-top:26px;font-size:.8rem;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px}</style></head>
-<body><header><a href="/">House Lot &amp; Land Sales Co. LLC</a></header><main><h1>${esc(title)}</h1>${body}</main></body></html>`;
+<body>${siteHeader()}<main><h1>${esc(title)}</h1>${body}</main></body></html>`;
 }

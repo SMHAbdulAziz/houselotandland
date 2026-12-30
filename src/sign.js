@@ -5,6 +5,7 @@
 // - Real envelopes are refused until settings.agreements_approved = 'true' (attorney sign-off).
 //   Test envelopes (test = 1) always work and are stamped TEST.
 
+import { siteHeader } from "./menu.js";
 import { render, esc } from "./agreements.js";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
@@ -248,7 +249,6 @@ function shell(lang, title, body) {
 <style>
 :root{--blue:#2563eb;--blue-d:#1d4ed8;--navy:#1e3a8a;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f8fafc}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
-header{background:#1f2937;padding:12px 16px}header img{height:52px;background:#fff;padding:2px 6px;display:block}
 main{max-width:860px;margin:0 auto;padding:24px 16px 56px}h1{font:700 1.8rem/1.25 "Playfair Display",serif;color:var(--navy);margin:16px 0 4px}
 h2{font-size:1.15rem;margin:24px 0 8px}.meta{color:var(--muted);margin:0 0 8px}
 .doc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 22px 18px;margin:16px 0}
@@ -267,7 +267,7 @@ canvas{width:100%;max-width:600px;height:160px;border:1px dashed #94a3b8;border-
 .sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}.sigline{border-bottom:1px solid #111;min-height:64px;display:flex;align-items:flex-end}
 .sigline img{max-height:60px;max-width:100%}.script{font:600 2rem Caveat,cursive}.small{font-size:13px;color:var(--muted)}code{font-size:12px;word-break:break-all}
 @media print{header,.noprint,.sign-box,.status-box{display:none}body{background:#fff}.doc{border:0;padding:0}}
-</style></head><body><header><a href="/"><img src="/images/Menu-Logo.png" alt="House Lot &amp; Land Sales Co. LLC"></a></header><main>${body}</main></body></html>`;
+</style></head><body>${siteHeader(lang)}<main>${body}</main></body></html>`;
 }
 function page(html, status = 200) {
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer", "x-frame-options": "DENY" } });

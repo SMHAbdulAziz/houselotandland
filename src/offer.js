@@ -3,6 +3,7 @@
 // The seller opens a private link, sees the options and picks one (or asks for a call).
 // Picks are recorded in "offers" + "offer_events"; the desk and Claude's hourly task read them back.
 
+import { siteHeader } from "./menu.js";
 import { ownersSection, OWNERS_CSS, saveOwners } from "./owners.js";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
@@ -239,8 +240,6 @@ function shell(lang, p, inner) {
 <style>
 :root{--blue:#2563eb;--blue-d:#1d4ed8;--navy:#1e3a8a;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f8fafc;--gold:#f59e0b;--green:#10b981;--red:#b91c1c}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
-header{background:#1f2937;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-header img{height:56px;width:auto;display:block;background:#fff;padding:2px 6px}header a.lang{color:#fff;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.5);padding:6px 12px;border-radius:999px;font-size:14px}
 main{max-width:980px;margin:0 auto;padding:24px 16px 48px}
 h1{font:700 2rem/1.2 "Playfair Display",serif;margin:8px 0 4px;color:var(--navy)}
 .hello{font-weight:600;margin:16px 0 4px}.intro{margin:0 0 16px;color:#374151}
@@ -263,7 +262,7 @@ h1{font:700 2rem/1.2 "Playfair Display",serif;margin:8px 0 4px;color:var(--navy)
 .fine{font-size:13px;color:var(--muted);margin:8px 0}
 @media (max-width:520px){h1{font-size:1.6rem}.price{font-size:1.5rem}}
 </style></head>
-<body><header><a href="/"><img src="/images/Menu-Logo.png" alt="House Lot &amp; Land Sales Co. LLC"></a>${p ? `<a class="lang" href="?lang=${other}">${t.lang}</a>` : ""}</header>
+<body>${siteHeader(lang, p ? "?lang=" + other : "")}
 <main><h1>${t.title}</h1>${p && p.property ? `<p class="intro" style="margin:0">${esc(p.property)}</p>` : ""}${inner}</main></body></html>`;
 }
 

@@ -5,6 +5,7 @@
 //   so a stranger can't pull up someone else's offer by typing a name.
 // Every lookup answers the same way when nothing matches, and attempts are rate limited.
 
+import { siteHeader } from "./menu.js";
 const REF_RE = /\bHL-?([A-HJ-NP-Z2-9]{5})\b/i;
 const SUFFIX = { street: "st", drive: "dr", lane: "ln", road: "rd", avenue: "ave", boulevard: "blvd", court: "ct", circle: "cir", parkway: "pkwy", trail: "trl", highway: "hwy", place: "pl", terrace: "ter" };
 
@@ -63,9 +64,6 @@ export function handleFindPage(request) {
 <style>
 :root{--blue:#2563eb;--blue-d:#1d4ed8;--navy:#1e3a8a;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--bg:#f8fafc}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
-header{background:#1f2937;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-header img{height:56px;width:auto;display:block;background:#fff;padding:2px 6px}
-header a.lang{color:#fff;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.55);padding:8px 14px;border-radius:999px;font-size:14px}
 main{max-width:620px;margin:0 auto;padding:28px 16px 48px}
 h1{font:700 2rem/1.2 "Playfair Display",serif;margin:0 0 8px;color:var(--navy)}
 form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:14px;margin-top:16px}
@@ -75,7 +73,7 @@ input{font:16px Inter,sans-serif;padding:12px;border:1px solid #cbd5e1;border-ra
 .btn:hover{background:var(--blue-d)}.btn:disabled{opacity:.6;cursor:wait}
 .msg{min-height:1.5em;font-weight:600}.msg.err{color:#b91c1c}.msg.ok{color:#047857}
 </style></head>
-<body><header><a href="/"><img src="/images/Menu-Logo.png" alt="House Lot &amp; Land Sales Co. LLC"></a><a class="lang" href="?lang=${other}">${t.lang}</a></header>
+<body>${siteHeader(lang, "?lang=" + other)}
 <main><h1>${t.title}</h1><p>${t.intro}</p>
 <form id="f" novalidate>
   <label>${t.q}<input name="q" required maxlength="160" placeholder="${esc(t.qPh)}" autocomplete="off"></label>
