@@ -45,7 +45,7 @@
     }
     .nav-menu {
         position: fixed;
-        top: 100%;
+        top: 70px; /* header height; 100% put the menu below the screen until the first scroll */
         left: 0;
         right: 0;
         background-color: var(--bg-white);

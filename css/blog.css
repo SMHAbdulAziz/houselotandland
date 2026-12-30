@@ -39,5 +39,5 @@
 .bl-cta p { margin: 0; color: #1e3a8a; }
 .px .bl-disc { font-size: .88rem; line-height: 1.6; color: var(--muted); margin: 0; }
 .bl-card a:focus-visible, .bl-chips a:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
-/* Phone menu: open under the header (the shared rule places it below the screen). */
-@media (max-width: 768px) { .px .nav-menu { top: 72px; transform: translateY(-12px); } .px .nav-menu.active { transform: none; } }
+.bl-body blockquote { margin: 0 0 1.3rem; padding: 16px 20px; background: var(--soft); border-radius: 12px; }
+.bl-body blockquote p { margin: 0; }
